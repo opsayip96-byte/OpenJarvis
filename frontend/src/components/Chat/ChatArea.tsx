@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { MessageBubble } from './MessageBubble';
 import { InputArea } from './InputArea';
 import { StreamingDots } from './StreamingDots';
+import { ArcReactor } from './ArcReactor';
 import { useAppStore } from '../../lib/store';
 import { shouldAutoplayFinishedReply, useTtsStore } from '../../lib/tts';
 import { stripThinkTags } from '../../lib/message-text';
@@ -182,11 +183,7 @@ export function ChatArea() {
       >
         {isEmpty ? (
           <div className="flex flex-col items-center justify-center h-full px-4">
-            <div className="jarvis-core mb-5" role="img" aria-label="JARVIS assistant core">
-              <div className="jarvis-core-ring jarvis-core-ring-outer" />
-              <div className="jarvis-core-ring jarvis-core-ring-inner" />
-              <Sparkles size={25} className="jarvis-core-spark" />
-            </div>
+            <div className="mb-5"><ArcReactor /></div>
             <p className="text-[10px] tracking-[0.32em] font-mono mb-2" style={{ color: 'var(--color-accent)' }}>
               J.A.R.V.I.S.
             </p>

@@ -42,6 +42,13 @@ async function reloadAndroidCloudKey(keyName: string, keyValue: string): Promise
 }
 
 /** Load Android credentials from Keystore-backed native storage before API calls begin. */
+/** Read the NVIDIA NIM key only from Android Keystore-backed storage. */
+export async function getNvidiaApiKey(): Promise<string> {
+  if (!isAndroidNative()) return '';
+  const result = await JarvisNative.getSecureValue({ name: 'NVIDIA_API_KEY' });
+  return result.value.trim();
+}
+
 export async function initAndroidCredentials(): Promise<void> {
   if (!isAndroidNative()) return;
   const [apiKey, providerKey] = await Promise.all([
@@ -247,19 +254,31 @@ export async function resetInferenceSource(): Promise<void> {
 
 const withNeedleLocalModel = async (models: ModelInfo[]): Promise<ModelInfo[]> => {
   if (!isAndroidNative()) return models;
+  const available = [...models];
   try {
     const status = await NeedleNative.getStatus();
-    if (!status.nativeAvailable || models.some((model) => model.id === 'needle3-local')) return models;
-    return [...models, {
-      id: 'needle3-local',
-      object: 'model',
-      created: 0,
-      owned_by: 'openjarvis-local',
-    }];
+    if (status.nativeAvailable && !available.some((model) => model.id === 'needle3-local')) {
+      available.push({
+        id: 'needle3-local',
+        object: 'model',
+        created: 0,
+        owned_by: 'openjarvis-local',
+      });
+    }
   } catch {
     // Older APKs may not include the Needle bridge. Keep remote models usable.
-    return models;
   }
+  // NVIDIA Nemotron is called directly from Android, so it remains available
+  // even when the optional OpenJarvis cloud backend is offline.
+  if (!available.some((model) => model.id === 'nvidia/nemotron-3.5-lightning-30b-a3b')) {
+    available.push({
+      id: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+      object: 'model',
+      created: 0,
+      owned_by: 'nvidia',
+    });
+  }
+  return available;
 };
 
 export async function fetchModels(): Promise<ModelInfo[]> {

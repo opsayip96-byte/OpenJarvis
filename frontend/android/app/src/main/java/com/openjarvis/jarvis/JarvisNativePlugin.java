@@ -49,7 +49,7 @@ public class JarvisNativePlugin extends Plugin implements RecognitionListener {
     private static final String KEY_ALIAS = "com.openjarvis.jarvis.credential-key.v1";
     private static final Set<String> ALLOWED_KEYS = new HashSet<>(Arrays.asList(
         "OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY",
-        "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENJARVIS_API_KEY"
+        "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENJARVIS_API_KEY", "NVIDIA_API_KEY"
     ));
 
     private SpeechRecognizer recognizer;

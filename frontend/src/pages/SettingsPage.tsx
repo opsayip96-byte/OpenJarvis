@@ -875,6 +875,7 @@ export function SettingsPage() {
                 <CloudProviderStatus label="Anthropic" keyName="ANTHROPIC_API_KEY" />
                 <CloudProviderStatus label="Google" keyName="GEMINI_API_KEY" />
                 <CloudProviderStatus label="OpenRouter" keyName="OPENROUTER_API_KEY" />
+                {androidApp && <CloudProviderStatus label="NVIDIA Nemotron" keyName="NVIDIA_API_KEY" />}
                 <CloudProviderStatus label="Atlas Cloud" keyName="ATLASCLOUD_API_KEY" />
               </div>
             </SettingRow>
@@ -899,6 +900,11 @@ export function SettingsPage() {
             <SettingRow label="OpenRouter" description="Multi-provider routing">
               <ApiKeyInput keyName="OPENROUTER_API_KEY" placeholder="sk-or-..." />
             </SettingRow>
+            {androidApp && (
+              <SettingRow label="NVIDIA Nemotron" description="Direct NVIDIA NIM access. Key stays in Android Keystore.">
+                <ApiKeyInput keyName="NVIDIA_API_KEY" placeholder="nvapi-..." />
+              </SettingRow>
+            )}
             <SettingRow label="Atlas Cloud" description="Models routed through Atlas Cloud">
               <ApiKeyInput keyName="ATLASCLOUD_API_KEY" placeholder="Atlas Cloud API key" />
             </SettingRow>

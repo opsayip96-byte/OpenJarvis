@@ -185,7 +185,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         status.text = "PROCESSING REQUEST..."
         worker.execute {
             val response = try { localCommand(prompt) ?: askAi(prompt) }
-                catch (e: Exception) { "I hit a problem: \${e.message ?: "unknown error"}" }
+                catch (e: Exception) { "I hit a problem: ${e.message ?: "unknown error"}" }
             main.post {
                 addMessage("JARVIS", response)
                 store.saveChat("assistant", response)
@@ -200,7 +200,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val lower = s.lowercase(Locale.ROOT)
         return when {
             lower == "help" || lower == "commands" ->
-                "COMMANDS\\n• time / date\\n• battery\\n• note add <text>\\n• notes\\n• note delete <id>\\n• task add <text>\\n• tasks\\n• task done <id>\\n• open youtube / chrome / settings / maps / whatsapp / gmail\\n• clear chat\\nAnything else goes to your configured AI provider."
+                "COMMANDS\n• time / date\n• battery\n• note add <text>\n• notes\n• note delete <id>\n• task add <text>\n• tasks\n• task done <id>\n• open youtube / chrome / settings / maps / whatsapp / gmail\n• clear chat\nAnything else goes to your configured AI provider."
             lower == "time" || lower == "date" -> SimpleDateFormat("EEEE, dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())
             lower == "battery" -> batteryInfo()
             lower.startsWith("note add ") -> {
@@ -232,7 +232,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun showItems(items: List<SavedItem>, empty: String) =
-        if (items.isEmpty()) empty else items.joinToString("\\n") {
+        if (items.isEmpty()) empty else items.joinToString("\n") {
             (if (it.done) "✓" else "•") + " #" + it.id + " " + it.body
         }
 
@@ -243,7 +243,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
         val temp = i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) / 10.0
         val charging = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
-        return "Battery: \${level * 100 / scale}%\\nTemperature: $temp°C\\nCharging: \${if (charging) "yes" else "no"}"
+        return "Battery: ${level * 100 / scale}%\nTemperature: $temp°C\nCharging: ${if (charging) "yes" else "no"}"
     }
 
     private fun openApp(name: String): String {
@@ -313,7 +313,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun showNotes() {
         val rows = store.listNotes()
-        val labels = if (rows.isEmpty()) arrayOf("No notes yet. Use: note add ...") else rows.map { "#\${it.id}  \${it.body}" }.toTypedArray()
+        val labels = if (rows.isEmpty()) arrayOf("No notes yet. Use: note add ...") else rows.map { "#${it.id}  ${it.body}" }.toTypedArray()
         AlertDialog.Builder(this).setTitle("KNOWLEDGE VAULT").setItems(labels) { _, which ->
             if (rows.isNotEmpty()) AlertDialog.Builder(this).setMessage(rows[which].body)
                 .setPositiveButton("DELETE") { _, _ -> store.deleteNote(rows[which].id); showNotes() }
@@ -324,7 +324,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun showTasks() {
         val rows = store.listTasks()
         val labels = if (rows.isEmpty()) arrayOf("No tasks yet. Use: task add ...")
-            else rows.map { "\${if (it.done) "✓" else "○"} #\${it.id}  \${it.body}" }.toTypedArray()
+            else rows.map { "${if (it.done) "✓" else "○"} #${it.id}  ${it.body}" }.toTypedArray()
         AlertDialog.Builder(this).setTitle("MISSION CONTROL").setItems(labels) { _, which ->
             if (rows.isNotEmpty() && !rows[which].done) {
                 store.completeTask(rows[which].id)

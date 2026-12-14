@@ -182,3 +182,15 @@ OpenJarvis is part of [Intelligence Per Watt](https://www.intelligence-per-watt.
 ## License
 
 [Apache 2.0](LICENSE)
+
+
+## Android JARVIS app
+
+This fork also contains a native Android app and a Termux edition maintained separately from the upstream OpenJarvis framework.
+
+- **Native Android source:** [android/](android/)
+- **Android build instructions:** [android/README.md](android/README.md)
+- **Termux edition:** [termux/README.md](termux/README.md)
+- **Build APK:** open the [JARVIS Android APK workflow](../../actions/workflows/android-apk.yml), run it manually, then download the `JARVIS-Android-debug-APK` artifact from a successful run.
+
+The Android app includes local notes, tasks, chat history, device battery information, voice input, text-to-speech, supported app launching and optional HTTPS AI-provider integration. It does not include a bundled API key or paid service.

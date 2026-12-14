@@ -210,12 +210,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     ?: return "Mission stopped safely because step " + (index + 1) + " is not supported."
                 (index + 1).toString() + ". " + result
             }
-            return results.joinToString("\\n")
+            return results.joinToString("\n")
         }
 
         return when {
             lower == "help" || lower == "commands" ->
-                "COMMANDS\n• time / date\n• battery\n• note add <text>\n• notes\n• note delete <id>\n• task add <text>\n• tasks\n• task done <id>\n• open youtube / chrome / settings / maps / whatsapp / gmail\n• clear chat\nAnything else goes to your configured AI provider."
+                "COMMANDS\n• time / date\n• battery\n• note add <text>\n• notes\n• note delete <id>\n• task add <text>\n• tasks\n• task done <id>\n• open youtube / chrome / settings / maps / whatsapp / gmail\n• clear chat\n• agent: note add ... then task add ... (up to 4 local steps)\nAnything else goes to your configured AI provider."
             lower == "time" || lower == "date" -> SimpleDateFormat("EEEE, dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())
             lower == "battery" -> batteryInfo()
             lower.startsWith("note add ") -> {

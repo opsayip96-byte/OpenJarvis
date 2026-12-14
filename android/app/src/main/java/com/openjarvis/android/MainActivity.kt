@@ -198,9 +198,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun localCommand(raw: String): String? {
         val s = raw.trim()
         val lower = s.lowercase(Locale.ROOT)
+
+        // Multi-step plans are explicit, bounded, and validated before execution.
+        if (lower.startsWith("agent:")) {
+            val steps = AgentPlan.parse(s)
+            if (steps.isNullOrEmpty()) {
+                return "I couldn't validate that mission. Use: agent: note add ... then task add ... (maximum 4 supported local steps)."
+            }
+            val results = steps.mapIndexed { index, step ->
+                val result = localCommand(step)
+                    ?: return "Mission stopped safely because step " + (index + 1) + " is not supported."
+                (index + 1).toString() + ". " + result
+            }
+            return results.joinToString("\n")
+        }
+
         return when {
             lower == "help" || lower == "commands" ->
-                "COMMANDS\n• time / date\n• battery\n• note add <text>\n• notes\n• note delete <id>\n• task add <text>\n• tasks\n• task done <id>\n• open youtube / chrome / settings / maps / whatsapp / gmail\n• clear chat\nAnything else goes to your configured AI provider."
+                "COMMANDS\n• time / date\n• battery\n• note add <text>\n• notes\n• note delete <id>\n• task add <text>\n• tasks\n• task done <id>\n• open youtube / chrome / settings / maps / whatsapp / gmail\n• clear chat\n• agent: note add ... then task add ... (up to 4 local steps)\nAnything else goes to your configured AI provider."
             lower == "time" || lower == "date" -> SimpleDateFormat("EEEE, dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())
             lower == "battery" -> batteryInfo()
             lower.startsWith("note add ") -> {

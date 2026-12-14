@@ -1,0 +1,28 @@
+name: Termux JARVIS Core
+
+on:
+  push:
+    paths:
+      - "termux/**"
+      - ".github/workflows/termux-core.yml"
+  pull_request:
+    paths:
+      - "termux/**"
+      - ".github/workflows/termux-core.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: termux
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile
+        run: python -m py_compile jarvis.py test_jarvis.py
+      - name: Test offline core
+        run: python -m unittest -v

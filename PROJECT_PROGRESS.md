@@ -57,6 +57,7 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 - [ ] Run CI again after adding DOCX extraction and tests; previous APK corresponds to commit `02286938`, before this DOCX slice.
 - [x] DOCX initial CI run `50352758082` caught two unresolved XML factory constants before tests/resource packaging. Replaced that implementation with Android's streaming XML pull parser and bounded input; Kotlin-only compilation now passes. DOCX tests and packaging still require the next CI run.
 - [x] CI retry `50353436204` compiled the corrected parser and ran 16 tests; 15 passed, while one failed because the new parser test lacked Robolectric. Added the Android test runner to that test; rerun pending.
+- [x] CI run `50354781117` ran 16 tests; malformed/unsafe XML tests passed, but the content test exposed that the pull-parser factory defaults to namespace-unaware. Explicitly enabled namespace awareness; rerun pending.
 - [ ] Run expanded tests, lint and full APK build on the x86_64 runner.
 - [ ] No emulator or physical Android device is attached.
 

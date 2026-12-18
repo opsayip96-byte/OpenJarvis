@@ -39,7 +39,8 @@ object AttachmentTextExtractor {
             }
         }
         val xml = documentXml ?: throw IllegalArgumentException("This DOCX has no Word document content.")
-        val parser = XmlPullParserFactory.newInstance().newPullParser().apply {
+        val parserFactory = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }
+        val parser = parserFactory.newPullParser().apply {
             setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
             setInput(ByteArrayInputStream(xml), "UTF-8")
         }

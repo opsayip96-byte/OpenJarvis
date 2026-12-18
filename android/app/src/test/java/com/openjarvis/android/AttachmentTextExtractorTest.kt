@@ -3,10 +3,15 @@ package com.openjarvis.android
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class AttachmentTextExtractorTest {
     @Test fun extractsTextInParagraphOrderFromDocx() {
         val xml = """<?xml version="1.0" encoding="UTF-8"?>

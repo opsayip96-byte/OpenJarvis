@@ -7,6 +7,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -47,6 +52,28 @@ class AttachmentTextExtractorTest {
     @Test fun rejectsZipExpansionAboveLimit() {
         val bomb = zip("word/document.xml", "x".repeat(2 * 1024 * 1024 + 1))
         assertThrows(IllegalArgumentException::class.java) { AttachmentTextExtractor.extractDocx(bomb) }
+    }
+
+    @Test fun extractsPdfTextOfflineAndRejectsInvalidFiles() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        PDFBoxResourceLoader.init(context)
+        val pdf = ByteArrayOutputStream().use { output ->
+            PDDocument().use { document ->
+                val page = PDPage()
+                document.addPage(page)
+                PDPageContentStream(document, page).use { stream ->
+                    stream.beginText()
+                    stream.setFont(PDType1Font.HELVETICA, 12f)
+                    stream.newLineAtOffset(40f, 700f)
+                    stream.showText("JARVIS PDF extraction")
+                    stream.endText()
+                }
+                document.save(output)
+            }
+            output.toByteArray()
+        }
+        assertEquals("JARVIS PDF extraction", PdfTextExtractor.extract(context, pdf).trim())
+        assertThrows(Exception::class.java) { PdfTextExtractor.extract(context, "not a PDF".toByteArray()) }
     }
 
     private fun docx(xml: String) = zip("word/document.xml", xml)

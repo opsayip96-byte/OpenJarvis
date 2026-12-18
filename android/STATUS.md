@@ -14,6 +14,7 @@ Status is split by evidence level. A successful Gradle build and physical device
 - Optional remote provider error messages omit response bodies and successful response bodies are limited to 2 MB to reduce credential disclosure and memory exhaustion risk.
 - Selected DOCX attachments are extracted offline using bounded ZIP/XML parsing; XML document type processing is disabled. Tests cover paragraph order, malformed input, missing content and external-entity non-expansion.
 - XLSX first conventional worksheet extraction handles shared and inline strings, booleans and cached cell values, without formula recalculation. ZIP expansion and result size are bounded.
+- Offline PDF text extraction is implemented with PDFBox Android, capped at 5 MB, 200 pages and 120,000 output characters; scanned-page OCR is explicitly unavailable. CI verification is pending.
 - Tests cover session management, database migration, tool schemas, cancellation, GGUF header sanity, DOCX extraction, XLSX values, ZIP expansion and provider error redaction. Run `50357790408` passed 19 tests.
 - The UI exposes model management, intelligence status, agent activity, memory management, voice settings, coding workspace, image/file selection and camera launch.
 - Pending image attachments show a downsampled preview, file attachments show extracted-content size, and REMOVE clears the pending attachment. Thumbnail decoding runs off the UI thread.
@@ -33,7 +34,7 @@ Status is split by evidence level. A successful Gradle build and physical device
 - Coding can inspect bounded individual files, create new files and apply reviewed edits with backup. It does not run shell commands/builds/tests, create commits or self-repair projects.
 - Memory recall is lexical. Embeddings, semantic retrieval, import/export and backup are absent.
 - Image analysis is only sent to an explicitly enabled user-configured compatible remote endpoint. No local vision model or OCR pipeline is installed.
-- File input supports bounded text, JSON/CSV, DOCX and first conventional XLSX worksheet extraction. XLSX cached formula values are read without recalculation. PDF extraction and audio/video analysis are absent.
+- File input supports bounded text, JSON/CSV, DOCX, first conventional XLSX worksheet and PDF text extraction. XLSX cached formula values are read without recalculation. Audio/video analysis is absent.
 - Voice uses Android's installed speech recognizer and TTS. Custom voice asset import, cloned voices, a wake-word service and continuous conversational voice loop are absent.
 - UI is still implemented with Android platform views. It has gained functional model, coding and memory surfaces but is not yet the requested full premium redesign and does not use Compose.
 

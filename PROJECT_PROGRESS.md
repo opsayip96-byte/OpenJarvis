@@ -26,7 +26,7 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 | Wake word / continuous voice | Not implemented | Implement opt-in permissioned foreground service with persistent notification, screen/background limits, sensitivity, battery handling and service tests; handset test required |
 | Images/camera/vision | Partial: SAF image/camera, downsampled attachment preview and remove control; remote image only if explicitly enabled; GGUF is text-only | Verify attachment UI and picker on device; add multiple images and local vision/OCR or clearly expose remote-only support |
 | Audio/video | Not implemented | Add real import/recording, metadata, extraction/transcription/frame sampling, compatible inference and playback with cancellation/privacy tests |
-| Documents/files | Partial: bounded TXT/JSON/CSV, DOCX and first conventional XLSX worksheet extraction; ZIP expansion and XML processing are bounded, DOCX external entity processing disabled; DOCX/XLSX and ZIP expansion tests pass in CI | Add PDF extraction, attachment UX verification, summaries/search/export and additional malformed-file tests |
+| Documents/files | Partial: bounded TXT/JSON/CSV, DOCX, first conventional XLSX worksheet and PDF text extraction; DOCX/XLSX and ZIP expansion tests pass in CI; new PDF test awaits CI | Verify PDF extraction, continue attachment UX/device verification, summaries/search/export and malformed-file tests |
 | Web/science/research | Not implemented | Add a free/user-authorized public retrieval layer with citations/timestamps, timeouts and source tests; offline mode must explain unavailable live facts |
 | UI redesign | Partial: existing HUD dashboard plus added dialogs/actions; still platform Views | Implement complete accessible responsive screen structure and refined design; every control functional; add navigation/UI tests and handset review |
 | Security/privacy | Partial: Keystore AES-GCM API key, HTTPS-only optional endpoint, error-body redaction, bounded provider response/attachment/document reads, tool input validation and approval for local writes | Run new provider-error tests in CI; audit all data flows, model URLs, backup policy, least privilege and secret scans |
@@ -62,6 +62,7 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 - [x] Run expanded tests, lint and full APK build on x86_64 (18 tests; run `50357250963`).
 - [x] Run CI after provider error redaction/response bounding changes in commit `587e3b99`; run `50357790408` passed and artifact was downloaded/verified.
 - [ ] Run CI after asynchronous image preview/removal UI changes in the current worktree; Kotlin-only compilation passed.
+- [ ] Run CI after adding bounded PDF text extraction and its generated-PDF test; main Kotlin compile passed but test sources cannot be compiled locally because resource processing requires x86_64 AAPT2.
 - [ ] No emulator or physical Android device is attached.
 
 ## Execution order

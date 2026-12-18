@@ -16,7 +16,8 @@ Repository-scoped Codex workflows for this app are documented in [Android Codex 
 - Image attachment through Android's Storage Access Framework, camera capture and OpenAI-compatible vision request payloads. The selected provider/model must support image input.
 - Selected images show a sampled local preview; supported files show extracted-content size. REMOVE clears a pending attachment before sending.
 - Text, JSON, CSV and DOCX attachment extraction with bounded input and secure XML parsing; unsupported document formats are identified rather than misrepresented as analyzed.
-- DOCX extraction is offline, limits ZIP/XML expansion and disables XML document type processing. PDF, audio and video content extraction remain unsupported.
+- DOCX extraction is offline, limits ZIP/XML expansion and disables XML document type processing.
+- PDF text extraction runs offline and is bounded by file size, page count and extracted text. Scanned-image OCR is not provided.
 - XLSX first worksheet cell extraction reads shared strings, inline strings, booleans and cached formula values. It does not recalculate formulas.
 - Request cancellation, installed Android TTS voice selection and speaking-rate control.
 - API key encrypted with Android Keystore AES-GCM and stored locally.

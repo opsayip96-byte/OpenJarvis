@@ -935,6 +935,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             AttachmentTextExtractor.extractDocx(bytes).ifBlank { "The selected DOCX contains no extractable text." }
         name.endsWith(".xlsx", true) || mime == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ->
             AttachmentTextExtractor.extractXlsx(bytes).ifBlank { "The first worksheet contains no extractable cell values." }
+        name.endsWith(".pdf", true) || mime == "application/pdf" ->
+            PdfTextExtractor.extract(this, bytes).ifBlank { "This PDF has no extractable text. Scanned-page OCR is not available offline." }
         mime.startsWith("text/") || mime.contains("json") || name.endsWith(".md", true) || name.endsWith(".csv", true) ->
             bytes.toString(Charsets.UTF_8).take(120_000)
         else -> "This file type ($mime) is not supported for text extraction. It has not been analyzed."

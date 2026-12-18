@@ -11,6 +11,9 @@ Native Android app for the OpenJarvis project. This app is designed for Android 
 - Launch supported installed apps (YouTube, Chrome, Settings, Maps, WhatsApp and Gmail).
 - Android speech recognition and optional text-to-speech.
 - Optional OpenAI-compatible AI chat endpoint over HTTPS.
+- Image attachment through Android's Storage Access Framework, camera capture and OpenAI-compatible vision request payloads. The selected provider/model must support image input.
+- Text, JSON and CSV attachment extraction with a bounded file size; unsupported document formats are identified rather than misrepresented as analyzed.
+- Request cancellation, installed Android TTS voice selection and speaking-rate control.
 - API key encrypted with Android Keystore AES-GCM and stored locally.
 - AI is optional. Offline local tools work without an API key.
 
@@ -50,4 +53,8 @@ Notes, tasks and chat history are stored in the app's private SQLite database. C
 
 ## Current limitations
 
-This is the first native app release foundation. It does not yet provide an always-listening wake word, background agent service, unrestricted phone automation, or on-device large language model. Speech recognition uses Android's available recognition service and may require network access depending on the device. AI chat requires a separately configured provider.
+This is a native Android foundation, not a bundle of premium AI subscriptions. The app connects to one user-configured OpenAI-compatible endpoint at a time; it does not currently provide dedicated Gemini, Groq, OpenRouter or NVIDIA adapters, model discovery, free-tier verification, provider failover, or streaming. Provider access, model capability, pricing, limits and data handling depend on the user's account and settings. It does not silently switch models or providers.
+
+Speech input uses Android's installed recognition activity and may require network access depending on the device. Replies use installed Android TextToSpeech voices. A custom voice can be selected after it is installed in Android's speech settings; importing arbitrary audio and cloning a voice are not supported. There is no always-listening wake word, foreground listening service, PDF/OCR extraction, offline language model, multi-agent coding workflow, repository editor, or general-purpose phone automation in this version. Local commands include notes, tasks, date/time, battery and supported app launching. External AI chat requires a separately configured endpoint and key.
+
+The Android module has not been verified on a physical handset from this development environment. Build and device status should be confirmed through the Android APK workflow and a device installation before release.

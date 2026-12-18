@@ -11,6 +11,7 @@ Status is split by evidence level. A successful Gradle build and physical device
 - Registered local tools include time, battery, note search and approval-gated note creation.
 - Coding workspace can inspect bounded small text files, draft new files, and propose full-file edits. Existing-file edits require two explicit approvals, are rejected if the source changed during review, and create a sibling timestamped backup before writing. No build/test execution is implied.
 - Tool declarations carry typed parameter schemas. Unknown fields, missing values, type mismatches and oversized strings are rejected before approval or execution.
+- Optional remote provider error messages omit response bodies and successful response bodies are limited to 2 MB to reduce credential disclosure and memory exhaustion risk.
 - Selected DOCX attachments are extracted offline using bounded ZIP/XML parsing; XML document type processing is disabled. Tests cover paragraph order, malformed input, missing content and external-entity non-expansion.
 - XLSX first-worksheet extraction handles shared and inline strings, booleans and cached cell values, without formula recalculation. ZIP expansion and result size are bounded; CI verification is pending.
 - Tests cover session management, database migration, tool schemas, cancellation, GGUF header sanity and DOCX extraction. Run `50355326670` passed 16 tests.

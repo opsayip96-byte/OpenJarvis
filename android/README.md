@@ -19,6 +19,7 @@ Repository-scoped Codex workflows for this app are documented in [Android Codex 
 - XLSX first worksheet cell extraction reads shared strings, inline strings, booleans and cached formula values. It does not recalculate formulas.
 - Request cancellation, installed Android TTS voice selection and speaking-rate control.
 - API key encrypted with Android Keystore AES-GCM and stored locally.
+- Provider error bodies are not included in user-facing errors; successful response reading is capped at 2 MB.
 - Conversation sessions can be created, resumed and deleted independently in the local SQLite store.
 - Coding workspace inspects bounded small files, drafts new files and proposes edits to existing small files with two approvals, a timestamped backup and a check that the source has not changed since review.
 - AI is optional. Offline local tools work without an API key.

@@ -3,6 +3,8 @@ package com.openjarvis.android
 import org.json.JSONArray
 import org.json.JSONObject
 import android.util.Base64
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -34,9 +36,8 @@ class AiClient(private val baseUrl: String, private val model: String, private v
         try {
             connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val body = stream.bufferedReader().use { it.readText() }
-            if (code !in 200..299) throw IllegalStateException("AI provider HTTP $code: $body")
+            if (code !in 200..299) throw IllegalStateException(safeProviderError(code))
+            val body = connection.inputStream.use { it.readUtf8Limited(2 * 1024 * 1024) }
             val content = JSONObject(body).getJSONArray("choices").getJSONObject(0).getJSONObject("message").opt("content")
             return when (content) {
                 is String -> content
@@ -45,4 +46,25 @@ class AiClient(private val baseUrl: String, private val model: String, private v
             }.ifBlank { "The AI provider returned an empty response." }
         } finally { connection.disconnect() }
     }
+
+    internal fun safeProviderError(code: Int): String = when (code) {
+        401, 403 -> "The AI endpoint rejected these credentials (HTTP $code). Check the endpoint and key in Settings."
+        404 -> "The configured AI endpoint or model was not found (HTTP 404). Check its URL and model ID."
+        408, 504 -> "The AI endpoint timed out (HTTP $code). Try again when the connection is stable."
+        429 -> "The AI endpoint rate limit was reached (HTTP 429). Wait and retry; JARVIS will not switch models automatically."
+        in 500..599 -> "The AI endpoint is temporarily unavailable (HTTP $code). Try again later."
+        else -> "The AI endpoint returned HTTP $code. Check its configuration and try again."
+    }
+}
+
+private fun InputStream.readUtf8Limited(maxBytes: Int): String {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (true) {
+        val count = read(buffer)
+        if (count < 0) break
+        require(output.size() + count <= maxBytes) { "AI response exceeded the 2 MB safety limit." }
+        output.write(buffer, 0, count)
+    }
+    return output.toByteArray().toString(Charsets.UTF_8)
 }

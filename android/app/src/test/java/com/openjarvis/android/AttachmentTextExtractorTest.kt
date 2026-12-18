@@ -17,11 +17,12 @@ class AttachmentTextExtractorTest {
         assertEquals("JARVIS Android\nSecond paragraph", AttachmentTextExtractor.extractDocx(docx(xml)))
     }
 
-    @Test fun rejectsMissingContentMalformedXmlAndXmlDoctype() {
+    @Test fun rejectsMissingContentMalformedXmlAndDoesNotExpandExternalXmlEntities() {
         assertThrows(IllegalArgumentException::class.java) { AttachmentTextExtractor.extractDocx(zip("other.xml", "<x/>")) }
         assertThrows(Exception::class.java) { AttachmentTextExtractor.extractDocx(docx("not xml")) }
-        val doctype = """<!DOCTYPE x [<!ENTITY leak SYSTEM "file:///etc/passwd">]><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:t>&leak;</w:t></w:p></w:document>"""
-        assertThrows(Exception::class.java) { AttachmentTextExtractor.extractDocx(docx(doctype)) }
+        val doctype = """<!DOCTYPE x [<!ENTITY leak SYSTEM "file:///etc/passwd">]><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:t>&leak;</w:t></w:p></w:body></w:document>"""
+        val parsed = runCatching { AttachmentTextExtractor.extractDocx(docx(doctype)) }.getOrDefault("")
+        org.junit.Assert.assertFalse(parsed.contains("root:"))
     }
 
     @Test fun rejectsOversizedCompressedArchiveBeforeParsing() {

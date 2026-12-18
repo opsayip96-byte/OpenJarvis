@@ -391,7 +391,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = if (imagesOnly) "image/*" else "*/*"
-            if (!imagesOnly) putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/*", "application/pdf", "application/json"))
+            if (!imagesOnly) putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
+                "text/*", "application/pdf", "application/json", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "audio/*", "video/*"
+            ))
         }
         try { startActivityForResult(intent, if (imagesOnly) 42 else 43) }
         catch (_: Exception) { Toast.makeText(this, "Android file picker is unavailable.", Toast.LENGTH_LONG).show() }

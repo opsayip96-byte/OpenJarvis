@@ -55,6 +55,7 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 - [x] Kotlin-only compilation after conversation-session and schema changes passed (`:app:compileDebugKotlin -x :app:processDebugResources`; Android resource processing excluded).
 - [x] GitHub run `50351429660` succeeded on x86_64: 13 unit tests, lint (0 errors, 45 warnings), debug APK assembled, metadata verified (package `com.openjarvis.android.debug`, min SDK 33, ABI `arm64-v8a`), zipalign/apksigner checks passed and artifact uploaded/downloaded. Downloaded APK size: 13,856,301 bytes; local ZIP integrity check passed; SHA-256 `0c438d4b249c516e6d32c079781a2f0fbcda0d49c638e6fb7852a15499be724c`.
 - [ ] Run CI again after adding DOCX extraction and tests; previous APK corresponds to commit `02286938`, before this DOCX slice.
+- [x] DOCX initial CI run `50352758082` caught two unresolved XML factory constants before tests/resource packaging. Replaced that implementation with Android's streaming XML pull parser and bounded input; Kotlin-only compilation now passes. DOCX tests and packaging still require the next CI run.
 - [ ] Run expanded tests, lint and full APK build on the x86_64 runner.
 - [ ] No emulator or physical Android device is attached.
 

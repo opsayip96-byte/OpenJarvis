@@ -1,9 +1,9 @@
 package com.openjarvis.android
 
-import org.w3c.dom.Element
 import java.io.ByteArrayInputStream
 import java.util.zip.ZipInputStream
-import javax.xml.parsers.DocumentBuilderFactory
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserFactory
 
 /** Bounded, offline text extraction for imported Office Open XML documents. */
 object AttachmentTextExtractor {
@@ -39,27 +39,33 @@ object AttachmentTextExtractor {
             }
         }
         val xml = documentXml ?: throw IllegalArgumentException("This DOCX has no Word document content.")
-        val factory = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = true
-            isXIncludeAware = false
-            setExpandEntityReferences(false)
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            setFeature("http://xml.org/sax/features/external-general-entities", false)
-            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-            setAttribute(javax.xml.XMLConstants.ACCESS_EXTERNAL_DTD, "")
-            setAttribute(javax.xml.XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
+        val parser = XmlPullParserFactory.newInstance().newPullParser().apply {
+            setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+            setInput(ByteArrayInputStream(xml), "UTF-8")
         }
-        val document = factory.newDocumentBuilder().parse(ByteArrayInputStream(xml))
-        val paragraphs = document.getElementsByTagNameNS(WORD_NS, "p")
         val result = StringBuilder()
-        for (index in 0 until paragraphs.length) {
-            val paragraph = paragraphs.item(index) as? Element ?: continue
-            val textNodes = paragraph.getElementsByTagNameNS(WORD_NS, "t")
-            for (textIndex in 0 until textNodes.length) {
-                result.append(textNodes.item(textIndex).textContent)
-                require(result.length <= MAX_OUTPUT_CHARS) { "Extracted text exceeds the 120,000 character limit." }
+        var inParagraph = false
+        var paragraphCount = 0
+        while (true) {
+            when (parser.next()) {
+                XmlPullParser.START_TAG -> {
+                    if (parser.namespace == WORD_NS && parser.name == "p") {
+                        if (paragraphCount++ > 0) result.append('\n')
+                        inParagraph = true
+                    } else if (inParagraph && parser.namespace == WORD_NS) {
+                        when (parser.name) {
+                            "t" -> result.append(parser.nextText())
+                            "tab" -> result.append('\t')
+                            "br" -> result.append('\n')
+                        }
+                    }
+                    require(result.length <= MAX_OUTPUT_CHARS) { "Extracted text exceeds the 120,000 character limit." }
+                }
+                XmlPullParser.END_TAG -> {
+                    if (parser.namespace == WORD_NS && parser.name == "p") inParagraph = false
+                }
+                XmlPullParser.END_DOCUMENT -> break
             }
-            if (paragraph.nextSibling != null) result.append('\n')
         }
         return result.toString().trim()
     }

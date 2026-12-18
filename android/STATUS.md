@@ -16,6 +16,7 @@ Status is split by evidence level. A successful Gradle build and physical device
 - XLSX first conventional worksheet extraction handles shared and inline strings, booleans and cached cell values, without formula recalculation. ZIP expansion and result size are bounded.
 - Tests cover session management, database migration, tool schemas, cancellation, GGUF header sanity, DOCX extraction, XLSX values, ZIP expansion and provider error redaction. Run `50357790408` passed 19 tests.
 - The UI exposes model management, intelligence status, agent activity, memory management, voice settings, coding workspace, image/file selection and camera launch.
+- Pending image attachments show a downsampled preview, file attachments show extracted-content size, and REMOVE clears the pending attachment. Thumbnail decoding runs off the UI thread.
 - Optional remote endpoint remains opt-in; it is not the JARVIS identity or required for offline local tools. Offline GGUF runtime currently handles text only; image requests are not falsely analyzed locally.
 - Unit tests cover agent routing, registry approvals and tool-result continuation.
 - GitHub Actions tested, linted, built, verified and uploaded an ARM64 debug APK on runner `50357790408`. Optional release signing requires user-managed secrets and was not enabled.

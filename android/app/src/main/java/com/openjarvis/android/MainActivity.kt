@@ -9,6 +9,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.provider.OpenableColumns
 import android.os.BatteryManager
 import android.os.Bundle
@@ -70,12 +71,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var localRuntime: InferenceRuntime
     private lateinit var intelligence: JarvisIntelligence
     private lateinit var modelStatus: TextView
+    private lateinit var attachmentBar: LinearLayout
+    private lateinit var attachmentThumbnail: ImageView
+    private lateinit var attachmentDescription: TextView
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val worker = Executors.newSingleThreadExecutor()
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("jarvis_settings", MODE_PRIVATE) }
     private var ttsReady = false
     private var pendingImage: ImageAttachment? = null
+    private var pendingThumbnail: Bitmap? = null
     private var pendingFileText = ""
     private var pendingAttachmentName = ""
     private var projectTreeUri: android.net.Uri? = null
@@ -218,6 +223,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         composer.addView(button("■") { stopGeneration() })
         composer.addView(button("SEND") { sendMessage() })
         root.addView(composer, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        attachmentThumbnail = ImageView(this).apply {
+            contentDescription = "Selected attachment preview"
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            visibility = View.GONE
+        }
+        attachmentDescription = TextView(this).apply { setTextColor(white); textSize = 12f; maxLines = 2 }
+        attachmentBar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+            setBackgroundColor(panel)
+            addView(attachmentThumbnail, LinearLayout.LayoutParams(dp(64), dp(64)))
+            addView(attachmentDescription, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(9) })
+            addView(button("REMOVE") { clearPendingAttachment() })
+            visibility = View.GONE
+        }
+        root.addView(attachmentBar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
         root.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER
             addView(button("IMAGE") { pickAttachment(true) })
@@ -341,6 +362,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (image != null) append("\n\nAttached image: ").append(attachmentName)
         }
         pendingImage = null; pendingFileText = ""; pendingAttachmentName = ""
+        pendingThumbnail = null
+        refreshAttachmentPreview()
         input.setText("")
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(input.windowToken, 0)
         addMessage("YOU", effectivePrompt)
@@ -595,7 +618,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 ?: throw IllegalStateException("Android could not open this file.")
             pendingFileText = text
             pendingImage = null
+            pendingThumbnail = null
             pendingAttachmentName = file.name ?: "source file"
+            refreshAttachmentPreview()
             input.setText("Review this source file, explain its structure, and identify concrete issues: ${file.name}")
             Toast.makeText(this, "File loaded. Tap SEND to analyze it.", Toast.LENGTH_LONG).show()
         } catch (e: Exception) { Toast.makeText(this, "Could not read file: ${e.message}", Toast.LENGTH_LONG).show() }
@@ -882,28 +907,79 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val bytes = contentResolver.openInputStream(uri)?.use { it.readBytesLimited(5 * 1024 * 1024) }
                     ?: throw IllegalStateException("Could not read selected file")
                 if (bytes.size >= 5 * 1024 * 1024) throw IllegalStateException("File is too large (maximum 5 MB)")
+                val extractedText = if (mime.startsWith("image/")) null else extractAttachmentText(name, mime, bytes)
+                val thumbnail = if (mime.startsWith("image/"))
+                    decodeThumbnail(bytes) ?: throw IllegalArgumentException("Android could not decode this image format.")
+                else null
                 main.post {
                     pendingAttachmentName = name
                     if (mime.startsWith("image/")) {
                         pendingImage = ImageAttachment(mime, bytes); pendingFileText = ""
+                        pendingThumbnail = thumbnail
                     } else {
                         pendingImage = null
-                        pendingFileText = when {
-                            name.endsWith(".docx", true) || mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ->
-                                AttachmentTextExtractor.extractDocx(bytes).ifBlank { "The selected DOCX contains no extractable text." }
-                            name.endsWith(".xlsx", true) || mime == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ->
-                                AttachmentTextExtractor.extractXlsx(bytes).ifBlank { "The first worksheet contains no extractable cell values." }
-                            mime.startsWith("text/") || mime.contains("json") || name.endsWith(".md", true) || name.endsWith(".csv", true) ->
-                                bytes.toString(Charsets.UTF_8).take(120_000)
-                            else -> "This file type ($mime) is not supported for text extraction. It has not been analyzed."
-                        }
+                        pendingThumbnail = null
+                        pendingFileText = extractedText.orEmpty()
                     }
+                    refreshAttachmentPreview()
                     Toast.makeText(this, "Attached $name. Add a question and tap SEND.", Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
                 main.post { Toast.makeText(this, "Attachment failed: ${e.message}", Toast.LENGTH_LONG).show() }
             }
         }
+    }
+
+    private fun extractAttachmentText(name: String, mime: String, bytes: ByteArray): String = when {
+        name.endsWith(".docx", true) || mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ->
+            AttachmentTextExtractor.extractDocx(bytes).ifBlank { "The selected DOCX contains no extractable text." }
+        name.endsWith(".xlsx", true) || mime == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ->
+            AttachmentTextExtractor.extractXlsx(bytes).ifBlank { "The first worksheet contains no extractable cell values." }
+        mime.startsWith("text/") || mime.contains("json") || name.endsWith(".md", true) || name.endsWith(".csv", true) ->
+            bytes.toString(Charsets.UTF_8).take(120_000)
+        else -> "This file type ($mime) is not supported for text extraction. It has not been analyzed."
+    }
+
+    private fun clearPendingAttachment() {
+        pendingImage = null
+        pendingThumbnail = null
+        pendingFileText = ""
+        pendingAttachmentName = ""
+        refreshAttachmentPreview()
+    }
+
+    private fun refreshAttachmentPreview() {
+        if (!::attachmentBar.isInitialized) return
+        val image = pendingImage
+        if (image == null && pendingFileText.isBlank()) {
+            attachmentThumbnail.setImageBitmap(null)
+            attachmentThumbnail.setImageDrawable(null)
+            attachmentThumbnail.visibility = View.GONE
+            attachmentBar.visibility = View.GONE
+            return
+        }
+        attachmentBar.visibility = View.VISIBLE
+        if (image != null) {
+            val bitmap = pendingThumbnail
+            if (bitmap != null) {
+                attachmentThumbnail.setImageBitmap(bitmap)
+                attachmentThumbnail.visibility = View.VISIBLE
+            } else attachmentThumbnail.visibility = View.GONE
+            attachmentDescription.text = "IMAGE  ·  $pendingAttachmentName\nReady to send with your question."
+        } else {
+            attachmentThumbnail.setImageDrawable(null)
+            attachmentThumbnail.visibility = View.GONE
+            attachmentDescription.text = "FILE  ·  $pendingAttachmentName\n${pendingFileText.length} characters extracted; ready to send."
+        }
+    }
+
+    private fun decodeThumbnail(bytes: ByteArray): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) sample *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
     private fun java.io.InputStream.readBytesLimited(maxBytes: Int): ByteArray {
@@ -1145,9 +1221,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 worker.execute {
                     val out = ByteArrayOutputStream()
                     bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                    val encoded = out.toByteArray()
+                    val thumbnail = decodeThumbnail(encoded)
                     main.post {
-                        pendingImage = ImageAttachment("image/jpeg", out.toByteArray())
+                        pendingImage = ImageAttachment("image/jpeg", encoded)
+                        pendingThumbnail = thumbnail
                         pendingFileText = ""; pendingAttachmentName = "Camera photo"
+                        refreshAttachmentPreview()
                         Toast.makeText(this, "Photo attached. Add a question and tap SEND.", Toast.LENGTH_LONG).show()
                     }
                 }

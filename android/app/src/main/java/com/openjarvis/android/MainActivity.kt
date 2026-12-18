@@ -885,9 +885,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         pendingImage = ImageAttachment(mime, bytes); pendingFileText = ""
                     } else {
                         pendingImage = null
-                        pendingFileText = if (mime.startsWith("text/") || mime.contains("json") || name.endsWith(".md", true) || name.endsWith(".csv", true))
-                            bytes.toString(Charsets.UTF_8).take(120_000)
-                        else "This file type ($mime) was attached, but this app currently extracts text and image files only."
+                        pendingFileText = when {
+                            name.endsWith(".docx", true) || mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ->
+                                AttachmentTextExtractor.extractDocx(bytes).ifBlank { "The selected DOCX contains no extractable text." }
+                            mime.startsWith("text/") || mime.contains("json") || name.endsWith(".md", true) || name.endsWith(".csv", true) ->
+                                bytes.toString(Charsets.UTF_8).take(120_000)
+                            else -> "This file type ($mime) is not supported for text extraction. It has not been analyzed."
+                        }
                     }
                     Toast.makeText(this, "Attached $name. Add a question and tap SEND.", Toast.LENGTH_LONG).show()
                 }

@@ -26,7 +26,7 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 | Wake word / continuous voice | Not implemented | Implement opt-in permissioned foreground service with persistent notification, screen/background limits, sensitivity, battery handling and service tests; handset test required |
 | Images/camera/vision | Partial: SAF image and camera intent; remote image only if explicitly enabled; GGUF is text-only | Add preview/remove/multiple image handling and real local vision/OCR or accurately expose optional endpoint support; test picker/camera/large/invalid images |
 | Audio/video | Not implemented | Add real import/recording, metadata, extraction/transcription/frame sampling, compatible inference and playback with cancellation/privacy tests |
-| Documents/files | Partial: bounded TXT/JSON/CSV, SAF project source files | Add PDF/DOCX/XLSX parsers, extraction bounds, summaries/search/export and malformed/large-file tests |
+| Documents/files | Partial: bounded TXT/JSON/CSV and DOCX extraction via bounded SAF input, ZIP and secure XML parsing; DOCX tests added | Verify the DOCX tests in CI; add PDF/XLSX parsers, attachment previews, summaries/search/export and malformed/large-file tests |
 | Web/science/research | Not implemented | Add a free/user-authorized public retrieval layer with citations/timestamps, timeouts and source tests; offline mode must explain unavailable live facts |
 | UI redesign | Partial: existing HUD dashboard plus added dialogs/actions; still platform Views | Implement complete accessible responsive screen structure and refined design; every control functional; add navigation/UI tests and handset review |
 | Security/privacy | Partial: Keystore AES-GCM API key, HTTPS-only optional endpoint, approval for one note write | Audit every data flow; validate bounded inputs/files/model URLs, redact logs, least privilege, secure DB/backup, approval tests and secret scan |
@@ -53,12 +53,14 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 - [x] GitHub run `50347931246` compiled the 9 then-current tests; 8 passed, and the cancellation test failed because its fake emitted a single token. The test fixture now emits chunks. `lintDebug` and final artifact verification did not run in that attempt.
 - [ ] Re-run GitHub workflow after the cancellation-fixture fix and latest coding/model changes. Verify final test/lint/package metadata and download the artifact before marking APK acceptance.
 - [x] Kotlin-only compilation after conversation-session and schema changes passed (`:app:compileDebugKotlin -x :app:processDebugResources`; Android resource processing excluded).
+- [x] GitHub run `50351429660` succeeded on x86_64: 13 unit tests, lint (0 errors, 45 warnings), debug APK assembled, metadata verified (package `com.openjarvis.android.debug`, min SDK 33, ABI `arm64-v8a`), zipalign/apksigner checks passed and artifact uploaded/downloaded. Downloaded APK size: 13,856,301 bytes; local ZIP integrity check passed; SHA-256 `0c438d4b249c516e6d32c079781a2f0fbcda0d49c638e6fb7852a15499be724c`.
+- [ ] Run CI again after adding DOCX extraction and tests; previous APK corresponds to commit `02286938`, before this DOCX slice.
 - [ ] Run expanded tests, lint and full APK build on the x86_64 runner.
 - [ ] No emulator or physical Android device is attached.
 
 ## Execution order
 
-1. Commit/push conversation history, tool schemas, GGUF header tests and signing workflow; run x86_64 CI and fix actual failures.
+1. Commit/push bounded DOCX extraction and tests; run x86_64 CI and fix actual failures.
 2. Continue memory export/indexing and robust intelligence/tool boundaries.
 3. Finish real coding workspace and approved execution/verification.
 4. Build accessible multi-screen Android UI while preserving working controls.

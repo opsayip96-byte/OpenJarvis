@@ -14,7 +14,7 @@ Repository-scoped Codex workflows for this app are documented in [Android Codex 
 - Android speech recognition and optional text-to-speech.
 - Optional OpenAI-compatible AI chat endpoint over HTTPS.
 - Image attachment through Android's Storage Access Framework, camera capture and OpenAI-compatible vision request payloads. The selected provider/model must support image input.
-- Text, JSON and CSV attachment extraction with a bounded file size; unsupported document formats are identified rather than misrepresented as analyzed.
+- Text, JSON, CSV and DOCX attachment extraction with bounded input and secure XML parsing; unsupported document formats are identified rather than misrepresented as analyzed.
 - Request cancellation, installed Android TTS voice selection and speaking-rate control.
 - API key encrypted with Android Keystore AES-GCM and stored locally.
 - Conversation sessions can be created, resumed and deleted independently in the local SQLite store.
@@ -64,6 +64,6 @@ Notes, tasks and chat history are stored in the app's private SQLite database. C
 
 The app's identity is its local-first JARVIS intelligence system, not a bundle of paid chatbot integrations. A small on-device model does not match frontier subscription services. Optional remote OpenAI-compatible chat remains available only when configured and explicitly enabled; no automatic provider/model switch or paid fallback occurs.
 
-Speech input uses Android's installed recognizer and may require network access; replies use installed Android TextToSpeech voices. No wake word or arbitrary voice cloning is provided. Local GGUF is text-only in this implementation. PDF/DOCX/spreadsheet parsing, OCR, audio/video, semantic embeddings, arbitrary phone automation, shell execution, running project tests and build self-repair are not implemented. Coding workspace does not execute generated code or claim that it compiles. See [STATUS.md](STATUS.md) and [../PROJECT_PROGRESS.md](../PROJECT_PROGRESS.md) for evidence and limits.
+Speech input uses Android's installed recognizer and may require network access; replies use installed Android TextToSpeech voices. No wake word or arbitrary voice cloning is provided. Local GGUF is text-only in this implementation. PDF/spreadsheet parsing, OCR, audio/video, semantic embeddings, arbitrary phone automation, shell execution, running project tests and build self-repair are not implemented. Coding workspace does not execute generated code or claim that it compiles. See [STATUS.md](STATUS.md) and [../PROJECT_PROGRESS.md](../PROJECT_PROGRESS.md) for evidence and limits.
 
 This source tree has not yet produced a locally verified APK in the ARM64 PRoot environment: AGP's AAPT2 host executable is x86_64. Run the included workflow or build on an x86_64 host, then install on Android 13+ ARM64 hardware before release. No physical-device testing is claimed.

@@ -11,7 +11,8 @@ Status is split by evidence level. A successful Gradle build and physical device
 - Registered local tools include time, battery, note search and approval-gated note creation.
 - Coding workspace can inspect bounded small text files, draft new files, and propose full-file edits. Existing-file edits require two explicit approvals, are rejected if the source changed during review, and create a sibling timestamped backup before writing. No build/test execution is implied.
 - Tool declarations carry typed parameter schemas. Unknown fields, missing values, type mismatches and oversized strings are rejected before approval or execution.
-- Tests now cover session management, database migration, tool schemas, cancellation and GGUF magic-header sanity; the expanded suite's CI result is pending.
+- Selected DOCX attachments are extracted offline using bounded ZIP/XML parsing; external entities and doctypes are disabled. Unit tests cover paragraph order and malformed/unsafe inputs.
+- Tests cover session management, database migration, tool schemas, cancellation, GGUF header sanity and DOCX extraction; the latest passing CI includes 13 tests before the DOCX tests were added.
 - The UI exposes model management, intelligence status, agent activity, memory management, voice settings, coding workspace, image/file selection and camera launch.
 - Optional remote endpoint remains opt-in; it is not the JARVIS identity or required for offline local tools. Offline GGUF runtime currently handles text only; image requests are not falsely analyzed locally.
 - Unit tests cover agent routing, registry approvals and tool-result continuation.
@@ -29,7 +30,7 @@ Status is split by evidence level. A successful Gradle build and physical device
 - Coding can inspect bounded individual files, create new files and apply reviewed edits with backup. It does not run shell commands/builds/tests, create commits or self-repair projects.
 - Memory recall is lexical. Embeddings, semantic retrieval, import/export and backup are absent.
 - Image analysis is only sent to an explicitly enabled user-configured compatible remote endpoint. No local vision model or OCR pipeline is installed.
-- File input supports bounded text extraction. PDF/DOCX/spreadsheet parsing and audio/video processing are absent.
+- File input supports bounded text, JSON/CSV and DOCX text extraction. PDF/spreadsheet parsing and audio/video analysis are absent.
 - Voice uses Android's installed speech recognizer and TTS. Custom voice asset import, cloned voices, a wake-word service and continuous conversational voice loop are absent.
 - UI is still implemented with Android platform views. It has gained functional model, coding and memory surfaces but is not yet the requested full premium redesign and does not use Compose.
 

@@ -1,53 +1,67 @@
-# JARVIS implementation progress
+# JARVIS Android completion tracker
+
+This is the working acceptance checklist for the Android deliverable. “Partial” means source exists but the listed acceptance work remains; it is not a claim of a working feature. Update each row only after running its check. The companion status file is [android/STATUS.md](android/STATUS.md).
 
 ## Repository audit
 
-- Branch: `jarvis-complete-development`. Existing commits preserved.
-- Android app is a native Kotlin `Activity` using platform views and SQLite, not Compose. Existing local notes/tasks/chat, basic battery/app-launch integration, Android speech recognition/TTS, SAF image/file selection, camera intent and optional OpenAI-compatible endpoint were retained.
-- The wider repository contains Python/Rust intelligence, tool, memory and agent implementations plus a React/Tauri interface. They are useful references, but they are not directly callable from this Android app.
-- Read `android/README.md` and the prior `android/STATUS.md` before changes. The former status claimed no local build tools; this has now been partially addressed in the environment.
+- [x] Confirm branch `jarvis-complete-development`, preserve prior commits, and inspect Android Gradle/workflow, manifest, README/status, launcher/activity, persistence, secrets, HTTP client, and the new intelligence/runtime/test code.
+- [x] Read all nine repository skills in `.agents/skills/` and map them to Android engineering, architecture, agents, UI, runtime, multimodal, testing, security and release work.
+- [x] Inventory broader architecture: Python packages under `src/openjarvis/` include agents, engine, intelligence, tools, memory, security, sandbox, skills, speech, connectors and tests; Rust/native and React/Tauri components also exist. Android does not currently call those runtimes.
+- [ ] Complete file-level review of every non-Android subsystem before any cross-runtime integration; use only the modules required by a concrete Android feature.
 
-## Implementation plan, dependency order
+## Feature acceptance checklist
 
-1. Establish a buildable native runtime/API baseline and test seams.
-2. Integrate GGUF llama.cpp, explicit model management and a provider-independent orchestrator.
-3. Connect memory, approved tools, persistent task status and cancellation.
-4. Add review-gated coding workspace and polished Android surfaces.
-5. Expand retrieval, agent workflows and multimodal processing only with real runtimes and source-backed results.
-6. Run unit/lint/build checks on compatible host, validate APK metadata and test on a real handset.
+| Area | Current state | Acceptance still required |
+|---|---|---|
+| Native app identity and launch | Partial: Kotlin `Activity`, platform Views, JARVIS launcher, API 33 minimum | Verify install/launch on API 33+ ARM64; add lifecycle/error tests |
+| Core conversation | Partial: SQLite transcript, single request worker, stop action, existing optional HTTP client | Verify restore/new/delete conversations, network timeout, errors, cancellation, streaming on local runtime and no duplicate history |
+| First-party intelligence | Partial: runtime interface, local llama.cpp wrapper, bounded tool loop and keyword specialties | Add typed request/result contracts, planning/task state, confidence policy, context compaction, runtime selection and mocked tests |
+| Local inference/model vault | Partial: Arm `ai-chat` GGUF, one opt-in Qwen starter, SAF import, DownloadManager and header check | Test valid/incompatible/corrupt files, checksum/metadata, storage failure/cancel, model unload/memory/thermal safeguards and real phone inference |
+| External models/providers | Optional OpenAI-compatible endpoint only; default fallback off | Keep optional; add adapter contract only if needed. Never auto-route to paid models. Test invalid endpoint/auth/rate-limit/error redaction |
+| Tools and Android integrations | Partial: time, battery, note search, approved note write, older app intents/tasks | Add schema validation, execution logging and integration tests; add only supported actions with permission/confirmation and tested error paths |
+| Memory | Partial: approved explicit memories, edit/delete UI, lexical matching and SQLite migration | Add transaction/migration/database tests, indexing, export/import, backup policy, better retrieval and retention controls |
+| Agents | Partial: specialty labels and one bounded tool cycle, persisted run display | Implement real agent/task state machine, dependencies, progress, retry caps, cancellation and failure tests; no unsupported autonomous claims |
+| Software engineer | Partial: SAF folder selection, small text inspection, review-gated new-file generation | Add diff/edit existing files, protected workspace model, approval-gated command runner or isolated execution, test/build logs, git checkpointing and verified self-repair tests |
+| Voice input/output | Partial: Android recognition activity and installed TTS voice/rate controls | Test English/Malayalam available locales, errors, interruption, voice selection and device behavior |
+| Wake word / continuous voice | Not implemented | Implement opt-in permissioned foreground service with persistent notification, screen/background limits, sensitivity, battery handling and service tests; handset test required |
+| Images/camera/vision | Partial: SAF image and camera intent; remote image only if explicitly enabled; GGUF is text-only | Add preview/remove/multiple image handling and real local vision/OCR or accurately expose optional endpoint support; test picker/camera/large/invalid images |
+| Audio/video | Not implemented | Add real import/recording, metadata, extraction/transcription/frame sampling, compatible inference and playback with cancellation/privacy tests |
+| Documents/files | Partial: bounded TXT/JSON/CSV, SAF project source files | Add PDF/DOCX/XLSX parsers, extraction bounds, summaries/search/export and malformed/large-file tests |
+| Web/science/research | Not implemented | Add a free/user-authorized public retrieval layer with citations/timestamps, timeouts and source tests; offline mode must explain unavailable live facts |
+| UI redesign | Partial: existing HUD dashboard plus added dialogs/actions; still platform Views | Implement complete accessible responsive screen structure and refined design; every control functional; add navigation/UI tests and handset review |
+| Security/privacy | Partial: Keystore AES-GCM API key, HTTPS-only optional endpoint, approval for one note write | Audit every data flow; validate bounded inputs/files/model URLs, redact logs, least privilege, secure DB/backup, approval tests and secret scan |
+| Reliability/performance | Partial: worker thread and request disconnect/cancel | Add bounded retry/backoff, lifecycle disposal, cache rules, memory/thermal checks, offline recovery and deterministic tests |
+| Automated tests | Partial: three intelligence unit tests exist | Run unit tests, expand orchestration/store/runtime/tool tests, add Android UI/instrumentation tests where possible; fix all failures |
+| CI/APK | Workflow exists for JDK 17, Gradle 8.13, SDK 36; no verified APK yet | Run on GitHub x86_64, verify test/lint/build results, non-empty APK, package/min SDK/ABI metadata, upload artifact and download/inspect it |
+| Physical device | Not tested: no attached handset/emulator | Install the artifact on API 33+ ARM64 device; verify permissions, model, voice, camera, UI, memory, temperature and battery |
 
-## Completed this implementation stage
+## Audit notes
 
-- Added `InferenceRuntime`, Arm `LlamaCppRuntime`, `JarvisIntelligence`, bounded tool registry, memory abstraction/SQLite adapter and model catalog/vault.
-- Added opt-in model import/download/select/unload flow and GGUF header validation. Models are not bundled or auto-downloaded.
-- Added specialist routing, explicit user approval for note-writing tool, conversation context, lexical approved-memory recall, result state, streamed token display and interruption checks.
-- Added project-folder selection through SAF; bounded small text-file inspection; new source-file draft/review/create flow. Existing files are not replaced. No build/test execution is implied.
-- Added memory and agent-run database tables with migration from the prior schema, user controls and unit tests.
-- Kept the optional remote API fallback disabled by default; local-first model is the primary AI path. Local image understanding is explicitly unsupported in this runtime.
-- Updated Gradle/Android SDK versions for Arm library requirements, constrained APK ABI to ARM64, revised the GitHub Actions build workflow, and updated Android status docs.
+- Android sources: `MainActivity.kt`, `LocalStore.kt`, `SecretStore.kt`, `AiClient.kt`, and `intelligence/` runtime, tool, memory, model and orchestrator files.
+- Build: Android Gradle plugin 8.11.1, Kotlin 2.2.20, compile/target SDK 36/35, min SDK 33, ARM64 ABI; workflow in `.github/workflows/android-apk.yml`.
+- Python/Rust/web modules are separate products. Reuse their concepts and tests only after reading the target interfaces; do not import or claim Android compatibility by name.
+- The nine JARVIS skills are documented in [docs/ANDROID_CODEX_SKILLS.md](docs/ANDROID_CODEX_SKILLS.md).
 
-## Validation performed
+## Verification log
 
-- Audited branch/history and key repository architecture; `android/README.md`, previous `android/STATUS.md`, Android sources, Gradle setup and workflow were read.
-- Installed OpenJDK 17, Gradle 8.13 and Android SDK API 36/build-tools 36 in `/tmp`.
-- Gradle resolved project dependencies and completed manifest processing after raising `minSdk` to 33 (required by `com.arm:ai-chat:0.1.0`).
-- Full build then failed at `processDebugResources`: Android Gradle Plugin's AAPT2 binary is x86_64 and cannot execute on this ARM64 Linux host. Ubuntu's available ARM `aapt` is version 1 and not compatible as an AGP AAPT2 substitute.
-- Main Kotlin source compilation passed with `:app:compileDebugKotlin -x :app:processDebugResources`. This excludes Android resource processing and does not validate an APK. Attempted test-source compilation with resource/class-jar tasks excluded could not proceed because Gradle requires the generated `R.jar`; unit tests, lint, APK and metadata checks have not run. No successful APK is claimed.
-- No emulator/physical handset is connected.
+- [x] Installed JDK 17, Gradle 8.13, SDK platform 36 and build tools in `/tmp`.
+- [x] Gradle dependency resolution and manifest merge ran. The Arm library requires API 33, so older Android support was removed with that dependency.
+- [x] Main Kotlin source task passed using `:app:compileDebugKotlin -x :app:processDebugResources`. This is a Kotlin-only check and does not validate Android resources, tests or an APK.
+- [ ] Full local build is blocked at `processDebugResources`: Google AAPT2 is x86_64 and cannot execute in this ARM64 PRoot. Ubuntu ARM `aapt` is not an AAPT2 replacement.
+- [ ] Test source/task, lint and package metadata are not yet verified. The test compile attempt skipped resource generation and then lacked the required `R.jar`.
+- [ ] GitHub workflow has not yet been run. Branch commits have not yet been pushed in this continuation.
+- [ ] No emulator or physical Android device is attached.
 
-## Exact next steps
+## Execution order
 
-1. On x86_64 Linux/CI, run from repo root:
+1. Push this branch and run the existing x86_64 GitHub Actions workflow; fix actual Kotlin/test/lint/build failures before adding more feature breadth.
+2. Add isolated tests and robust intelligence/memory/tool boundaries.
+3. Finish real coding workspace and approved execution/verification.
+4. Build accessible multi-screen Android UI while preserving working controls.
+5. Implement media/document pipelines one format at a time with real processing and tests.
+6. Implement permissioned conversational voice and optional foreground wake-word service; validate on hardware.
+7. Finish security, thermal/memory/reliability checks, then run full CI and physical-device acceptance.
 
-   ```sh
-   gradle -p android testDebugUnitTest lintDebug assembleDebug
-   ```
+## Honest capability boundary
 
-   The checked-in GitHub Actions workflow installs JDK 17, SDK 36/build tools 36 and Gradle 8.13, then runs these tasks and uploads the debug APK.
-2. Fix any Kotlin/test/lint failures that appear on that host. Confirm `android/app/build/outputs/apk/debug/app-debug.apk` is non-empty and inspect its application ID and min SDK with `aapt dump badging` / `apkanalyzer`.
-3. Install on Android 13+ ARM64 hardware. Validate model download/import, inference, interrupt, memory, approvals, SAF, voice, camera, memory/thermal behavior and accessibility. Keep feature status honest.
-4. Continue implementation: premium Compose redesign, robust planning/task dependencies, programming agent that safely executes approved tests, local vision/OCR, PDF/DOCX, audio/video, semantic memory, custom installed voices and optional foreground wake-word service.
-
-## Material limitations
-
-This is a working-source milestone, not the complete requested JARVIS. A small 1.5B local model does not equal ChatGPT/Gemini/Grok/Claude paid frontier subscriptions. It has not been trained by this project. The coding flow generates and saves new files only after review; it currently does not run or repair builds. Multiple specialized agent labels do not imply a fully autonomous multi-agent system. Voice, camera, model, and local inference behavior await a physical device.
+This is not a frontier foundation model and no model was trained here. The local Qwen starter is small and does not equal paid frontier services. Current JARVIS work is a partial Android implementation: no full agent swarm, shell-based self-repair, local vision/audio/video, live research/science, wake word, full UI redesign, CI APK artifact or device validation has been completed yet. No API spend or provider fallback is configured by default.

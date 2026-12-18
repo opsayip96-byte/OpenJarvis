@@ -14,14 +14,14 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 | Area | Current state | Acceptance still required |
 |---|---|---|
 | Native app identity and launch | Partial: Kotlin `Activity`, platform Views, JARVIS launcher, API 33 minimum | Verify install/launch on API 33+ ARM64; add lifecycle/error tests |
-| Core conversation | Partial: SQLite transcript, single request worker, stop action, existing optional HTTP client | Verify restore/new/delete conversations, network timeout, errors, cancellation, streaming on local runtime and no duplicate history |
+| Core conversation | Partial: SQLite transcript with persistent sessions, titles, new/select/delete/history controls, single worker and stop action | Verify session UI, network errors, cancellation, streaming and no duplicate history on device |
 | First-party intelligence | Partial: runtime interface, local llama.cpp wrapper, bounded tool loop and keyword specialties | Add typed request/result contracts, planning/task state, confidence policy, context compaction, runtime selection and mocked tests |
 | Local inference/model vault | Partial: Arm `ai-chat` GGUF, one opt-in Qwen starter, SAF import, DownloadManager and header check | Test valid/incompatible/corrupt files, checksum/metadata, storage failure/cancel, model unload/memory/thermal safeguards and real phone inference |
 | External models/providers | Optional OpenAI-compatible endpoint only; default fallback off | Keep optional; add adapter contract only if needed. Never auto-route to paid models. Test invalid endpoint/auth/rate-limit/error redaction |
-| Tools and Android integrations | Partial: time, battery, note search, approved note write, older app intents/tasks | Add schema validation, execution logging and integration tests; add only supported actions with permission/confirmation and tested error paths |
-| Memory | Partial: approved explicit memories, edit/delete UI, lexical matching and SQLite migration | Add transaction/migration/database tests, indexing, export/import, backup policy, better retrieval and retention controls |
+| Tools and Android integrations | Partial: time, battery, note search, approved note write and app intents; typed schemas reject invalid inputs pre-execution | Verify schema tests in CI; add execution logging and supported Android actions with permission/confirmation |
+| Memory | Partial: explicit approved memories, edit/delete UI and lexical matching; Robolectric coverage for recall/edit/delete and v1 migration | Add indexing, export/import, backup, semantic retrieval and retention controls |
 | Agents | Partial: specialty labels and one bounded tool cycle, persisted run display | Implement real agent/task state machine, dependencies, progress, retry caps, cancellation and failure tests; no unsupported autonomous claims |
-| Software engineer | Partial: SAF folder selection, small text inspection, review-gated new-file generation | Add diff/edit existing files, protected workspace model, approval-gated command runner or isolated execution, test/build logs, git checkpointing and verified self-repair tests |
+| Software engineer | Partial: SAF folder selection, 12 KB text inspection, review-gated new-file generation and existing-file edits with a timestamped backup and concurrent-change check | Add visible diff, protected command runner or isolated execution, test/build logs, git checkpointing and verified self-repair tests |
 | Voice input/output | Partial: Android recognition activity and installed TTS voice/rate controls | Test English/Malayalam available locales, errors, interruption, voice selection and device behavior |
 | Wake word / continuous voice | Not implemented | Implement opt-in permissioned foreground service with persistent notification, screen/background limits, sensitivity, battery handling and service tests; handset test required |
 | Images/camera/vision | Partial: SAF image and camera intent; remote image only if explicitly enabled; GGUF is text-only | Add preview/remove/multiple image handling and real local vision/OCR or accurately expose optional endpoint support; test picker/camera/large/invalid images |
@@ -31,8 +31,8 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 | UI redesign | Partial: existing HUD dashboard plus added dialogs/actions; still platform Views | Implement complete accessible responsive screen structure and refined design; every control functional; add navigation/UI tests and handset review |
 | Security/privacy | Partial: Keystore AES-GCM API key, HTTPS-only optional endpoint, approval for one note write | Audit every data flow; validate bounded inputs/files/model URLs, redact logs, least privilege, secure DB/backup, approval tests and secret scan |
 | Reliability/performance | Partial: worker thread and request disconnect/cancel | Add bounded retry/backoff, lifecycle disposal, cache rules, memory/thermal checks, offline recovery and deterministic tests |
-| Automated tests | Partial: three intelligence unit tests exist | Run unit tests, expand orchestration/store/runtime/tool tests, add Android UI/instrumentation tests where possible; fix all failures |
-| CI/APK | Workflow exists for JDK 17, Gradle 8.13, SDK 36; no verified APK yet | Run on GitHub x86_64, verify test/lint/build results, non-empty APK, package/min SDK/ABI metadata, upload artifact and download/inspect it |
+| Automated tests | Partial: orchestration, tool schema/approval, store migration/sessions and GGUF header tests added | Run full suite; add UI/instrumentation and runtime adapter tests where possible; fix failures |
+| CI/APK | Workflow uses JDK 17, Gradle 8.13, SDK 36; checks APK metadata, alignment and signing; no verified APK yet | Verify CI, non-empty APK, package/min SDK/ABI, upload artifact and download/inspect it |
 | Physical device | Not tested: no attached handset/emulator | Install the artifact on API 33+ ARM64 device; verify permissions, model, voice, camera, UI, memory, temperature and battery |
 
 ## Audit notes
@@ -47,15 +47,19 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 - [x] Installed JDK 17, Gradle 8.13, SDK platform 36 and build tools in `/tmp`.
 - [x] Gradle dependency resolution and manifest merge ran. The Arm library requires API 33, so older Android support was removed with that dependency.
 - [x] Main Kotlin source task passed using `:app:compileDebugKotlin -x :app:processDebugResources`. This is a Kotlin-only check and does not validate Android resources, tests or an APK.
+- [x] Kotlin-only compilation passed again after adding bounded, review-gated edits, voice-language selection and tool parameter validation. Resource processing remained excluded.
 - [ ] Full local build is blocked at `processDebugResources`: Google AAPT2 is x86_64 and cannot execute in this ARM64 PRoot. Ubuntu ARM `aapt` is not an AAPT2 replacement.
-- [x] GitHub x86_64 run `50347092395` compiled the Android main/test sources, passed `testDebugUnitTest`, and ran `assembleDebug`; `lintDebug` failed on `WrongConstant` for persisted SAF URI flags, so workflow verification/artifact upload did not run. That finding is fixed in the current unpushed change.
-- [ ] Re-run GitHub workflow after the lint correction and expanded database/orchestration tests. Verify final artifact metadata and download the artifact before marking APK acceptance.
+- [x] GitHub x86_64 run `50347092395` compiled sources, passed the initial 3 unit tests, and ran `assembleDebug`; `lintDebug` found a `WrongConstant` SAF grant issue.
+- [x] GitHub run `50347931246` compiled the 9 then-current tests; 8 passed, and the cancellation test failed because its fake emitted a single token. The test fixture now emits chunks. `lintDebug` and final artifact verification did not run in that attempt.
+- [ ] Re-run GitHub workflow after the cancellation-fixture fix and latest coding/model changes. Verify final test/lint/package metadata and download the artifact before marking APK acceptance.
+- [x] Kotlin-only compilation after conversation-session and schema changes passed (`:app:compileDebugKotlin -x :app:processDebugResources`; Android resource processing excluded).
+- [ ] Run expanded tests, lint and full APK build on the x86_64 runner.
 - [ ] No emulator or physical Android device is attached.
 
 ## Execution order
 
-1. Push this branch and run the existing x86_64 GitHub Actions workflow; fix actual Kotlin/test/lint/build failures before adding more feature breadth.
-2. Add isolated tests and robust intelligence/memory/tool boundaries.
+1. Commit/push conversation history, tool schemas, GGUF header tests and signing workflow; run x86_64 CI and fix actual failures.
+2. Continue memory export/indexing and robust intelligence/tool boundaries.
 3. Finish real coding workspace and approved execution/verification.
 4. Build accessible multi-screen Android UI while preserving working controls.
 5. Implement media/document pipelines one format at a time with real processing and tests.

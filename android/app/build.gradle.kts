@@ -2,6 +2,12 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+val releaseStoreFile = System.getenv("JARVIS_RELEASE_STORE_FILE")
+val releaseStorePassword = System.getenv("JARVIS_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = System.getenv("JARVIS_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("JARVIS_RELEASE_KEY_PASSWORD")
+val hasReleaseSigning = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.openjarvis.android"
     compileSdk = 36
@@ -14,8 +20,21 @@ android {
         versionCode = 1
         versionName = "1.0.0"
     }
+    signingConfigs {
+        create("release") {
+            if (hasReleaseSigning) {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
+        }
         debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }
     }
     compileOptions {
@@ -24,6 +43,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     packaging { jniLibs { useLegacyPackaging = true } }
+    testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
 dependencies {

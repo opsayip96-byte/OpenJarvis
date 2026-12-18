@@ -11,17 +11,18 @@ import java.io.RandomAccessFile
 class ModelVault(context: Context) {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences("jarvis_models", Context.MODE_PRIVATE)
-    val directory: File = File(appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "jarvis-models")
+    private val externalDownloads = appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+    val directory: File = File(externalDownloads ?: File(appContext.filesDir, "downloads"), "jarvis-models")
 
     fun availableModels(): List<File> = directory.listFiles()
-        ?.filter { it.isFile && it.name.endsWith(".gguf", true) && isGguf(it) }
+        ?.filter { it.isFile && it.name.endsWith(".gguf", true) && hasGgufHeader(it) }
         ?.sortedBy { it.name.lowercase() } ?: emptyList()
 
     fun activeModel(): File? = preferences.getString("active_model", null)
-        ?.let(::File)?.takeIf { it.isFile && isGguf(it) }
+        ?.let(::File)?.takeIf { it.isFile && hasGgufHeader(it) }
 
     fun select(file: File) {
-        require(file.isFile && isGguf(file)) { "Only valid GGUF models can be selected." }
+        require(file.isFile && hasGgufHeader(file)) { "Only GGUF-header model files can be selected." }
         preferences.edit().putString("active_model", file.absolutePath).apply()
     }
 
@@ -36,13 +37,14 @@ class ModelVault(context: Context) {
         try {
             val input = context.contentResolver.openInputStream(uri) ?: error("Android could not open this model file.")
             input.use { source -> temporary.outputStream().buffered().use { sink -> source.copyTo(sink, 1024 * 1024) } }
-            require(isGguf(temporary)) { "The selected file does not have a valid GGUF header." }
+            require(hasGgufHeader(temporary)) { "The selected file does not have a valid GGUF header." }
             check(temporary.renameTo(target)) { "Could not finalize the imported model." }
             return target
         } finally { temporary.delete() }
     }
 
     fun downloadStarter(downloadManager: DownloadManager): Long {
+        checkNotNull(externalDownloads) { "Android external app storage is unavailable. Import a model from device storage instead." }
         directory.mkdirs()
         val target = File(directory, ModelCatalog.starter.filename)
         require(!target.exists()) { "The starter model is already downloaded." }
@@ -70,7 +72,7 @@ class ModelVault(context: Context) {
             val percent = if (total > 0) ((current * 100) / total).toInt().coerceIn(0, 100) else null
             if (status == DownloadManager.STATUS_SUCCESSFUL) {
                 val model = File(directory, ModelCatalog.starter.filename)
-                if (!isGguf(model)) return DownloadProgress(status, percent, current, total, "Downloaded file failed GGUF validation.")
+                if (!hasGgufHeader(model)) return DownloadProgress(status, percent, current, total, "Downloaded file failed GGUF header validation.")
                 preferences.edit().putString("active_model", model.absolutePath).remove("download_id").apply()
             }
             if (status == DownloadManager.STATUS_FAILED) preferences.edit().remove("download_id").apply()
@@ -104,17 +106,18 @@ class ModelVault(context: Context) {
         return target
     }
 
-    private fun isGguf(file: File): Boolean {
-        if (!file.isFile || file.length() < 8) return false
-        return try {
-            RandomAccessFile(file, "r").use { raf ->
-                raf.readByte() == 'G'.code.toByte() && raf.readByte() == 'G'.code.toByte() &&
-                    raf.readByte() == 'U'.code.toByte() && raf.readByte() == 'F'.code.toByte()
-            }
-        } catch (_: Exception) { false }
-    }
-
     private fun Cursor.getLongOrZero(column: String): Long = getColumnIndex(column).let { if (it >= 0) getLong(it) else 0L }
+}
+
+/** Header sanity check only; successful validation is not proof the complete model is intact or supported. */
+internal fun hasGgufHeader(file: File): Boolean {
+    if (!file.isFile || file.length() < 8) return false
+    return try {
+        RandomAccessFile(file, "r").use { raf ->
+            raf.readByte() == 'G'.code.toByte() && raf.readByte() == 'G'.code.toByte() &&
+                raf.readByte() == 'U'.code.toByte() && raf.readByte() == 'F'.code.toByte()
+        }
+    } catch (_: Exception) { false }
 }
 
 data class DownloadProgress(val status: Int, val percent: Int?, val downloaded: Long, val total: Long, val error: String)

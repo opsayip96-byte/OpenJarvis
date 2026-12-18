@@ -9,18 +9,36 @@ data class ChatLine(val role: String, val body: String)
 data class SavedItem(val id: Long, val body: String, val done: Boolean = false)
 data class MemoryItem(val id: Long, val body: String, val created: Long)
 data class AgentRun(val id: Long, val goal: String, val specialist: String, val state: String, val result: String)
+data class ConversationSummary(val id: Long, val title: String, val updated: Long)
 
-class LocalStore(context: Context) : SQLiteOpenHelper(context, "jarvis_local.db", null, 2) {
+class LocalStore(context: Context) : SQLiteOpenHelper(context, "jarvis_local.db", null, 3) {
+    private val preferences = context.getSharedPreferences("jarvis_conversations", Context.MODE_PRIVATE)
+
+    override fun onConfigure(db: SQLiteDatabase) {
+        db.setForeignKeyConstraintsEnabled(true)
+    }
+
     override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE conversations(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL)")
+        val now = System.currentTimeMillis()
+        db.execSQL("INSERT INTO conversations(title, created, updated) VALUES('New conversation', $now, $now)")
         db.execSQL("CREATE TABLE notes(id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, created INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE tasks(id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL)")
-        db.execSQL("CREATE TABLE chat(id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE chat(id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL, conversation_id INTEGER NOT NULL DEFAULT 1)")
         createIntelligenceTables(db)
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_chat_conversation ON chat(conversation_id, id DESC)")
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         db.beginTransaction()
         try {
             if (oldVersion < 2) createIntelligenceTables(db)
+            if (oldVersion < 3) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS conversations(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL)")
+                val now = System.currentTimeMillis()
+                db.execSQL("INSERT INTO conversations(title, created, updated) SELECT 'Imported conversation', $now, $now WHERE NOT EXISTS (SELECT 1 FROM conversations)")
+                db.execSQL("ALTER TABLE chat ADD COLUMN conversation_id INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_chat_conversation ON chat(conversation_id, id DESC)")
+            }
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }
@@ -54,17 +72,95 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context, "jarvis_local.db"
     }
     fun deleteNote(id: Long): Boolean = writableDatabase.delete("notes", "id=?", arrayOf(id.toString())) > 0
     fun saveChat(role: String, body: String) {
-        val values = ContentValues().apply { put("role", role); put("body", body); put("created", System.currentTimeMillis()) }
-        writableDatabase.insert("chat", null, values)
+        val db = writableDatabase
+        val conversationId = activeConversationId()
+        val now = System.currentTimeMillis()
+        db.beginTransaction()
+        try {
+            val values = ContentValues().apply {
+                put("role", role); put("body", body); put("created", now); put("conversation_id", conversationId)
+            }
+            db.insertOrThrow("chat", null, values)
+            val update = ContentValues().apply {
+                put("updated", now)
+                if (role == "user") {
+                    db.rawQuery("SELECT title FROM conversations WHERE id=?", arrayOf(conversationId.toString())).use { c ->
+                        if (c.moveToFirst() && c.getString(0) in setOf("New conversation", "Imported conversation"))
+                            put("title", body.lineSequence().first().trim().take(60).ifBlank { "New conversation" })
+                    }
+                }
+            }
+            db.update("conversations", update, "id=?", arrayOf(conversationId.toString()))
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
     }
-    fun recentChat(limit: Int = 12): List<ChatLine> {
+    fun recentChat(limit: Int = 12, conversationId: Long = activeConversationId()): List<ChatLine> {
         val rows = mutableListOf<ChatLine>()
-        readableDatabase.rawQuery("SELECT role, body FROM chat ORDER BY id DESC LIMIT ?", arrayOf(limit.toString())).use { c ->
+        readableDatabase.rawQuery("SELECT role, body FROM chat WHERE conversation_id=? ORDER BY id DESC LIMIT ?", arrayOf(conversationId.toString(), limit.coerceIn(1, 100).toString())).use { c ->
             while (c.moveToNext()) rows += ChatLine(c.getString(0), c.getString(1))
         }
         return rows.reversed()
     }
-    fun clearChat() { writableDatabase.delete("chat", null, null) }
+    fun clearChat(conversationId: Long = activeConversationId()) {
+        val now = System.currentTimeMillis()
+        writableDatabase.beginTransaction()
+        try {
+            writableDatabase.delete("chat", "conversation_id=?", arrayOf(conversationId.toString()))
+            writableDatabase.update("conversations", ContentValues().apply {
+                put("title", "New conversation"); put("updated", now)
+            }, "id=?", arrayOf(conversationId.toString()))
+            writableDatabase.setTransactionSuccessful()
+        } finally { writableDatabase.endTransaction() }
+    }
+
+    fun conversations(limit: Int = 100): List<ConversationSummary> {
+        val result = mutableListOf<ConversationSummary>()
+        readableDatabase.rawQuery("SELECT id, title, updated FROM conversations ORDER BY updated DESC, id DESC LIMIT ?", arrayOf(limit.coerceIn(1, 200).toString())).use { c ->
+            while (c.moveToNext()) result += ConversationSummary(c.getLong(0), c.getString(1), c.getLong(2))
+        }
+        return result
+    }
+
+    fun createConversation(title: String = "New conversation"): Long {
+        val now = System.currentTimeMillis()
+        val clean = title.trim().take(60).ifBlank { "New conversation" }
+        val values = ContentValues().apply { put("title", clean); put("created", now); put("updated", now) }
+        val id = writableDatabase.insertOrThrow("conversations", null, values)
+        preferences.edit().putLong("active_id", id).apply()
+        return id
+    }
+
+    fun selectConversation(id: Long): Boolean {
+        val found = readableDatabase.rawQuery("SELECT 1 FROM conversations WHERE id=?", arrayOf(id.toString())).use { it.moveToFirst() }
+        if (found) preferences.edit().putLong("active_id", id).apply()
+        return found
+    }
+
+    fun activeConversationId(): Long {
+        val preferred = preferences.getLong("active_id", -1L)
+        if (preferred > 0 && readableDatabase.rawQuery("SELECT 1 FROM conversations WHERE id=?", arrayOf(preferred.toString())).use { it.moveToFirst() }) return preferred
+        val first = readableDatabase.rawQuery("SELECT id FROM conversations ORDER BY updated DESC, id DESC LIMIT 1", null).use { c ->
+            if (c.moveToFirst()) c.getLong(0) else -1L
+        }
+        return if (first > 0) first.also { preferences.edit().putLong("active_id", it).apply() } else createConversation()
+    }
+
+    fun deleteConversation(id: Long): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        val deleted: Int
+        try {
+            db.delete("chat", "conversation_id=?", arrayOf(id.toString()))
+            deleted = db.delete("conversations", "id=?", arrayOf(id.toString()))
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        if (deleted > 0 && preferences.getLong("active_id", -1L) == id) {
+            val remaining = conversations().firstOrNull()
+            if (remaining != null) preferences.edit().putLong("active_id", remaining.id).apply()
+            else createConversation()
+        }
+        return deleted > 0
+    }
 
     /** Only called by an explicit user-facing “remember this” action. */
     fun saveApprovedMemory(body: String): Long {

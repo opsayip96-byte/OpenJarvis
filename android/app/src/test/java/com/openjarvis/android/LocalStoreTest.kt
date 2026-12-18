@@ -47,6 +47,20 @@ class LocalStoreTest {
         } catch (_: IllegalArgumentException) { }
     }
 
+    @Test fun conversationsKeepTurnsSeparateAndCanBeDeleted() {
+        val first = store.activeConversationId()
+        store.saveChat("user", "First thread question")
+        store.saveChat("assistant", "First thread answer")
+        val second = store.createConversation()
+        store.saveChat("user", "Second thread question")
+
+        assertEquals("First thread question", store.recentChat(conversationId = first).first().body)
+        assertEquals("Second thread question", store.recentChat(conversationId = second).single().body)
+        assertTrue(store.deleteConversation(second))
+        assertNotEquals(second, store.activeConversationId())
+        assertEquals(2, store.recentChat(conversationId = first).size)
+    }
+
     @Test fun versionOneDatabaseUpgradePreservesExistingUserData() {
         val db = context.openOrCreateDatabase("jarvis_local.db", 0, null)
         db.execSQL("CREATE TABLE notes(id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, created INTEGER NOT NULL)")

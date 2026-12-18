@@ -1,6 +1,7 @@
 package com.openjarvis.android.intelligence
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -25,6 +26,27 @@ class JarvisIntelligenceTest {
         assertEquals("rejected", registry.execute("shell", JSONObject()).status)
         assertEquals("approval_required", registry.execute("write_note", JSONObject()).status)
         assertEquals(0, writeCount)
+    }
+
+    @Test fun toolParametersAreValidatedBeforeExecutionOrApproval() {
+        var calls = 0
+        var approvalCalls = 0
+        val registry = JarvisToolRegistry { _, _ -> approvalCalls++; true }.apply {
+            register(FunctionalTool("write_note", "Write a note", ToolRisk.LOCAL_WRITE,
+                listOf(ToolParameter("text", ToolValueType.STRING, maxLength = 10))) {
+                calls++
+                ToolResult("ok", "written")
+            })
+        }
+
+        assertEquals("invalid_input", registry.execute("write_note", JSONObject().put("text", 4)).status)
+        assertEquals("invalid_input", registry.execute("write_note", JSONObject().put("text", "longer than ten")).status)
+        assertEquals("invalid_input", registry.execute("write_note", JSONObject().put("text", "ok").put("extra", true)).status)
+        assertEquals(0, approvalCalls)
+        assertEquals(0, calls)
+        assertEquals("ok", registry.execute("write_note", JSONObject().put("text", "safe")).status)
+        assertEquals(1, approvalCalls)
+        assertEquals(1, calls)
     }
 
     @Test fun toolResultsAreFedBackAndFinalResponseIsReported() = runBlocking {
@@ -65,7 +87,7 @@ class JarvisIntelligenceTest {
     }
 
     @Test fun cancellationInterruptsTokenCollection() {
-        val runtime = FakeRuntime(listOf("first", "second"))
+        val runtime = FakeRuntime(listOf("first"), chunkOutput = true)
         val checks = AtomicInteger()
         try {
             runBlocking {
@@ -87,7 +109,18 @@ class JarvisIntelligenceTest {
         assertFalse(result.verified)
     }
 
-    private class FakeRuntime(private val outputs: List<String>) : InferenceRuntime {
+    @Test fun approvedMemoryAndRecentContextAreIncludedInTheModelPrompt() = runBlocking {
+        val runtime = FakeRuntime(listOf("I will keep it concise."))
+        val memory = FakeMemory(
+            context = listOf("user" to "Please be brief."),
+            recalled = listOf("User prefers concise replies.")
+        )
+        JarvisIntelligence(runtime, JarvisToolRegistry(), memory).respond("Explain this", {})
+        assertTrue(runtime.prompts.single().contains("Please be brief."))
+        assertTrue(runtime.prompts.single().contains("User prefers concise replies."))
+    }
+
+    private class FakeRuntime(private val outputs: List<String>, private val chunkOutput: Boolean = false) : InferenceRuntime {
         var prompts = mutableListOf<String>()
         override val isReady = true
         override val activeModelName: String? = "test.gguf"
@@ -95,15 +128,18 @@ class JarvisIntelligenceTest {
         override suspend fun setSystemInstruction(instruction: String) = Unit
         override fun generate(prompt: String, maxTokens: Int): Flow<String> {
             prompts += prompt
-            return flowOf(outputs[prompts.size - 1])
+            val output = outputs[prompts.size - 1]
+            return if (chunkOutput) flow { output.forEach { emit(it.toString()) } } else flowOf(output)
         }
         override suspend fun unload() = Unit
         override fun close() = Unit
     }
 
-    private class FakeMemory : ConversationMemory {
-        override fun recentContext(limit: Int) = emptyList<Pair<String, String>>()
-        override fun recall(query: String, limit: Int) = emptyList<String>()
-        override fun rememberTurn(user: String, assistant: String) = Unit
+    private class FakeMemory(
+        private val context: List<Pair<String, String>> = emptyList(),
+        private val recalled: List<String> = emptyList(),
+    ) : ConversationMemory {
+        override fun recentContext(limit: Int) = context.takeLast(limit)
+        override fun recall(query: String, limit: Int) = recalled.take(limit)
     }
 }

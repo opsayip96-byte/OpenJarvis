@@ -4,27 +4,29 @@ Status is split by evidence level. A successful Gradle build and physical device
 
 ## Implemented in source
 
-- Native Android application identity, launcher, local SQLite chat/notes/tasks, settings and existing device/voice actions are preserved.
+- Native Android application identity, launcher, local SQLite conversation sessions/chat/notes/tasks, settings and existing device/voice actions are preserved. Session create/select/delete and version 1 transcript migration have Robolectric coverage.
 - First-party local intelligence interfaces separate orchestration, inference, tools and memory.
 - Local inference adapter uses Arm's Android llama.cpp binding and accepts GGUF files. An opt-in Qwen2.5 1.5B Q4_K_M starter entry and explicit import/download controls are present; no model is bundled or downloaded automatically.
 - Bounded local tool orchestration, specialist routing, cancellation checks, lexical recall, explicit user-approved memories and persistent agent run states are implemented.
 - Registered local tools include time, battery, note search and approval-gated note creation.
-- Coding workspace can inspect small text files and draft a new source file for explicit review and save approval. It refuses to replace existing files and reports that it did not build or test the draft.
+- Coding workspace can inspect bounded small text files, draft new files, and propose full-file edits. Existing-file edits require two explicit approvals, are rejected if the source changed during review, and create a sibling timestamped backup before writing. No build/test execution is implied.
+- Tool declarations carry typed parameter schemas. Unknown fields, missing values, type mismatches and oversized strings are rejected before approval or execution.
+- Tests now cover session management, database migration, tool schemas, cancellation and GGUF magic-header sanity; the expanded suite's CI result is pending.
 - The UI exposes model management, intelligence status, agent activity, memory management, voice settings, coding workspace, image/file selection and camera launch.
 - Optional remote endpoint remains opt-in; it is not the JARVIS identity or required for offline local tools. Offline GGUF runtime currently handles text only; image requests are not falsely analyzed locally.
 - Unit tests cover agent routing, registry approvals and tool-result continuation.
-- GitHub Actions builds, tests, lints, verifies and uploads a debug APK on GitHub-hosted x86_64 runners.
+- GitHub Actions is configured to test, lint, build and verify an ARM64 debug APK on GitHub-hosted x86_64 runners. Optional release signing requires user-managed secrets; latest workflow result is pending.
 
 ## Implemented but not verified
 
-- Main Kotlin source compilation passed with `:app:compileDebugKotlin -x :app:processDebugResources`; this skips Android resource processing and is not an APK build. Unit-test source compilation, Gradle lint, APK packaging and package metadata remain unverified. The ARM64 PRoot host has no runnable Android AAPT2: Google distributes the required host binary as x86_64; Ubuntu ARM packages provide AAPT v1, not a drop-in replacement. The workflow targets an x86_64 GitHub runner but has not been executed here.
+- Main Kotlin source compilation passed with `:app:compileDebugKotlin -x :app:processDebugResources`; this skips Android resource processing and is not an APK build. Unit tests, lint, packaging and package metadata remain unverified. ARM64 PRoot cannot run the x86_64 AAPT2; GitHub Actions targets x86_64.
 - Arm llama.cpp model loading and token streaming on supported physical ARM64 Android devices.
 - Model download behavior, SAF import, camera result, speech recognition and TTS on a device.
 
 ## Partial
 
 - Conversation orchestration is bounded and single-agent at a time; planning is prompt-guided and specialist routing is keyword based. It is not frontier-level autonomous reasoning or a reliable multi-agent dependency graph.
-- Coding can inspect bounded individual files and create new files with confirmation. It does not edit existing files, run shell commands/builds/tests, create commits or self-repair projects.
+- Coding can inspect bounded individual files, create new files and apply reviewed edits with backup. It does not run shell commands/builds/tests, create commits or self-repair projects.
 - Memory recall is lexical. Embeddings, semantic retrieval, import/export and backup are absent.
 - Image analysis is only sent to an explicitly enabled user-configured compatible remote endpoint. No local vision model or OCR pipeline is installed.
 - File input supports bounded text extraction. PDF/DOCX/spreadsheet parsing and audio/video processing are absent.

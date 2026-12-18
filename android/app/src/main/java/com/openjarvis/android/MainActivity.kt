@@ -1,6 +1,7 @@
 package com.openjarvis.android
 
 import android.app.Activity
+import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
@@ -48,8 +49,11 @@ import com.openjarvis.android.intelligence.ModelVault
 import com.openjarvis.android.intelligence.StoreConversationMemory
 import com.openjarvis.android.intelligence.ToolResult
 import com.openjarvis.android.intelligence.ToolRisk
+import com.openjarvis.android.intelligence.ToolParameter
+import com.openjarvis.android.intelligence.ToolValueType
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
+    private companion object { const val MAX_CODING_SOURCE_BYTES = 12_000 }
     private val bg = 0xFF07111F.toInt()
     private val panel = 0xFF0D1B2B.toInt()
     private val cyan = 0xFF49DDF5.toInt()
@@ -94,12 +98,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             register(FunctionalTool("battery_status", "Read current battery level and charging status", ToolRisk.READ_ONLY) {
                 ToolResult("ok", batteryInfo())
             })
-            register(FunctionalTool("search_notes", "Search notes saved in the local JARVIS vault", ToolRisk.READ_ONLY) { args ->
+            register(FunctionalTool("search_notes", "Search notes saved in the local JARVIS vault", ToolRisk.READ_ONLY,
+                listOf(ToolParameter("query", ToolValueType.STRING, maxLength = 200))) { args ->
                 val needle = args.optString("query").trim()
                 val matches = store.listNotes().filter { it.body.contains(needle, ignoreCase = true) }.take(10)
                 ToolResult("ok", if (matches.isEmpty()) "No matching saved notes." else matches.joinToString("\n") { "#${it.id}: ${it.body}" })
             })
-            register(FunctionalTool("save_note", "Save a note after user approval", ToolRisk.LOCAL_WRITE) { args ->
+            register(FunctionalTool("save_note", "Save a note after user approval", ToolRisk.LOCAL_WRITE,
+                listOf(ToolParameter("text", ToolValueType.STRING, maxLength = 2_000))) { args ->
                 val text = args.optString("text").trim()
                 if (text.isBlank() || text.length > 4_000) ToolResult("failed", "Note must contain 1–4000 characters.")
                 else ToolResult("ok", "Saved note #${store.addNote(text)}.")
@@ -109,9 +115,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
         buildUi()
         modelVault.activeModel()?.let { loadLocalModel(it, showToast = false) }
-        val history = store.recentChat(30)
-        if (history.isEmpty()) addMessage("JARVIS", "All local systems are ready. I can manage notes, tasks, battery information and supported apps. Type help to see commands. Configure an AI provider in Settings for general conversation.")
-        else history.forEach { addMessage(if (it.role == "user") "YOU" else "JARVIS", it.body) }
+        renderConversation(store.activeConversationId())
     }
 
     override fun onInit(result: Int) {
@@ -141,6 +145,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setTextColor(cyan)
         }, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(button("HISTORY") { showConversationHistory() })
+        top.addView(button("NEW") { newConversation() })
         top.addView(button("SETTINGS") { settingsDialog() })
         root.addView(top)
         status = TextView(this).apply {
@@ -151,7 +157,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, dp(6), 0, dp(6))
         }
         root.addView(status)
-        root.addView(ReactorView(this), LinearLayout.LayoutParams(-1, dp(125)))
+        root.addView(ReactorView(this).apply {
+            contentDescription = "Animated JARVIS local intelligence reactor"
+        }, LinearLayout.LayoutParams(-1, dp(125)))
 
         val tools = LinearLayout(this).apply { gravity = Gravity.CENTER }
         listOf(
@@ -269,6 +277,52 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         transcript.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
         return messageBody
+    }
+
+    private fun renderConversation(id: Long) {
+        if (!::transcript.isInitialized) return
+        transcript.removeAllViews()
+        val history = store.recentChat(100, id)
+        if (history.isEmpty()) {
+            addMessage("JARVIS", "All local systems are ready. Type help to see local commands. Load an on-device GGUF model for offline reasoning; optional remote AI remains off unless you explicitly configure it.")
+        } else history.forEach { addMessage(if (it.role == "user") "YOU" else "JARVIS", it.body) }
+    }
+
+    private fun newConversation() {
+        store.createConversation()
+        renderConversation(store.activeConversationId())
+        status.text = "NEW LOCAL CONVERSATION"
+    }
+
+    private fun showConversationHistory() {
+        val items = store.conversations()
+        val labels = items.map { summary ->
+            "${summary.title}\n${SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(summary.updated))}"
+        }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("CONVERSATION HISTORY")
+            .setItems(labels) { _, index ->
+                val selected = items[index]
+                if (store.selectConversation(selected.id)) renderConversation(selected.id)
+            }
+            .setPositiveButton("NEW CONVERSATION") { _, _ -> newConversation() }
+            .setNeutralButton("DELETE") { _, _ -> chooseConversationToDelete() }
+            .setNegativeButton("CLOSE", null).show()
+    }
+
+    private fun chooseConversationToDelete() {
+        val items = store.conversations()
+        if (items.isEmpty()) return
+        AlertDialog.Builder(this).setTitle("SELECT CONVERSATION TO DELETE")
+            .setItems(items.map { it.title }.toTypedArray()) { _, index ->
+                val selected = items[index]
+                AlertDialog.Builder(this).setTitle("DELETE CONVERSATION?")
+                    .setMessage("Permanently delete ‘${selected.title}’ and its saved turns from this device?")
+                    .setNegativeButton("CANCEL", null).setPositiveButton("DELETE") { _, _ ->
+                        store.deleteConversation(selected.id)
+                        renderConversation(store.activeConversationId())
+                        Toast.makeText(this, "Conversation deleted from this device.", Toast.LENGTH_SHORT).show()
+                    }.show()
+            }.setNegativeButton("CANCEL", null).show()
     }
 
     private fun sendMessage() {
@@ -496,7 +550,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), 0, dp(18), dp(8)) }
         layout.addView(TextView(this).apply {
             text = if (root == null) "Choose a project folder through Android's Storage Access Framework. JARVIS will only read files you select there and will save new files after explicit review and approval. It will not overwrite files."
-            else "PROJECT WORKSPACE  ·  ${root.name}\n${files.size} supported files in the selected folder. Source content remains on device unless sent to a configured remote provider."
+            else "PROJECT WORKSPACE  ·  ${root.name}\n${files.size} supported files in the selected folder. Small text files only (12 KB). Source content remains on device unless sent to a configured remote provider."
             setTextColor(white); textSize = 13f; setPadding(0, 0, 0, dp(10))
         })
         val dialog = AlertDialog.Builder(this).setTitle("JARVIS SOFTWARE ENGINEER")
@@ -506,7 +560,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             layout.addView(button("GENERATE NEW SOURCE FILE") { dialog.dismiss(); generateSourceFile() })
             if (files.isEmpty()) layout.addView(TextView(this).apply { text = "No supported source files in this folder."; setTextColor(muted); setPadding(0, dp(10), 0, 0) })
             files.forEach { file ->
-                layout.addView(button("ANALYZE  ·  ${file.name}") { dialog.dismiss(); analyzeProjectFile(file) })
+                layout.addView(button("SOURCE ACTIONS  ·  ${file.name}") {
+                    AlertDialog.Builder(this).setTitle(file.name)
+                        .setItems(arrayOf("Analyze file", "Request an edit")) { _, choice ->
+                            dialog.dismiss()
+                            if (choice == 0) analyzeProjectFile(file) else editProjectFile(file)
+                        }.show()
+                })
             }
         }
         dialog.show()
@@ -524,11 +584,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun analyzeProjectFile(file: DocumentFile) {
-        if (file.length() > 256_000) {
-            Toast.makeText(this, "This first workspace pass reads files up to 256 KB.", Toast.LENGTH_LONG).show(); return
+        if (file.length() > MAX_CODING_SOURCE_BYTES) {
+            Toast.makeText(this, "This local model workspace accepts source files up to 12 KB to protect its context and memory.", Toast.LENGTH_LONG).show(); return
         }
         try {
-            val text = contentResolver.openInputStream(file.uri)?.use { it.readBytesLimited(256_000)?.toString(Charsets.UTF_8) }
+            val text = contentResolver.openInputStream(file.uri)?.use { it.readBytesLimited(MAX_CODING_SOURCE_BYTES)?.toString(Charsets.UTF_8) }
                 ?: throw IllegalStateException("Android could not open this file.")
             pendingFileText = text
             pendingImage = null
@@ -536,6 +596,30 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             input.setText("Review this source file, explain its structure, and identify concrete issues: ${file.name}")
             Toast.makeText(this, "File loaded. Tap SEND to analyze it.", Toast.LENGTH_LONG).show()
         } catch (e: Exception) { Toast.makeText(this, "Could not read file: ${e.message}", Toast.LENGTH_LONG).show() }
+    }
+
+    private fun editProjectFile(file: DocumentFile) {
+        if (!localRuntime.isReady) {
+            Toast.makeText(this, "Load a local GGUF model first. Open MODEL.", Toast.LENGTH_LONG).show(); return
+        }
+        if (file.length() > MAX_CODING_SOURCE_BYTES) {
+            Toast.makeText(this, "This local model workspace edits source files up to 12 KB.", Toast.LENGTH_LONG).show(); return
+        }
+        val original = try {
+            contentResolver.openInputStream(file.uri)?.use { input ->
+                input.readBytesLimited(MAX_CODING_SOURCE_BYTES)?.toString(Charsets.UTF_8)
+            } ?: error("Android could not open this file.")
+        } catch (e: Exception) {
+            Toast.makeText(this, "Could not read source: ${e.message}", Toast.LENGTH_LONG).show(); return
+        }
+        val request = EditText(this).apply { hint = "Describe the change; unrelated behavior should be preserved"; minLines = 3; maxLines = 6 }
+        AlertDialog.Builder(this).setTitle("REQUEST A REVIEWED EDIT")
+            .setMessage("JARVIS will generate a complete replacement draft from this selected file. It will show a review and create an on-device backup before applying an approved change. It will not run a build or tests.")
+            .setView(request).setNegativeButton("CANCEL", null).setPositiveButton("GENERATE DRAFT") { _, _ ->
+                val description = request.text.toString().trim()
+                if (description.isBlank()) Toast.makeText(this, "Describe the requested change.", Toast.LENGTH_SHORT).show()
+                else runSourceGeneration(file.name ?: "source.txt", description, file, original)
+            }.show()
     }
 
     private fun generateSourceFile() {
@@ -559,16 +643,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun isSafeSourceFilename(name: String): Boolean =
         name.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(kt|kts|java|py|js|ts|json|md|txt|xml|gradle|html|css|rs|go|c|cpp)", RegexOption.IGNORE_CASE))
 
-    private fun runSourceGeneration(filename: String, description: String) {
-        val runId = store.createAgentRun("Generate $filename: $description", AgentSpecialty.SOFTWARE_ENGINEER.displayName)
+    private fun runSourceGeneration(filename: String, description: String, target: DocumentFile? = null, original: String? = null) {
+        val runId = store.createAgentRun("${if (target == null) "Generate" else "Edit"} $filename: $description", AgentSpecialty.SOFTWARE_ENGINEER.displayName)
         val progress = ProgressDialog.show(this, "JARVIS SOFTWARE ENGINEER", "Generating source with the selected on-device model…", true, false)
         uiScope.launch {
             try {
                 val source = withContext(Dispatchers.IO) {
                     runBlocking {
-                        localRuntime.setSystemInstruction("You are JARVIS Software Engineer. Generate maintainable source code for the request. Return only the complete file contents, no Markdown fences or preamble. Do not claim that code has been compiled or tested.")
+                        localRuntime.setSystemInstruction("You are JARVIS Software Engineer. Return only complete source file contents, with no Markdown fences or preamble. Preserve unrelated behavior. Never claim the output has been compiled, tested or verified.")
                         val output = StringBuilder()
-                        localRuntime.generate("Create a new $filename. Requirements: $description", 1024).collect { output.append(it) }
+                        val prompt = if (target == null) "Create a new $filename. Requirements: $description"
+                        else "Edit this existing $filename. Apply only this requested change: $description\nReturn the complete updated file.\n\n--- CURRENT FILE ---\n$original\n--- END CURRENT FILE ---"
+                        localRuntime.generate(prompt, 1024).collect { output.append(it) }
                         output.toString()
                     }.trim().let { raw ->
                         Regex("(?s)^```[A-Za-z0-9_-]*\\s*(.*?)\\s*```$").matchEntire(raw)?.groupValues?.get(1) ?: raw
@@ -577,7 +663,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 check(source.isNotBlank()) { "The model returned no source." }
                 store.updateAgentRun(runId, "completed", "Draft generated (${source.length} characters). Not compiled or tested.")
                 progress.dismiss()
-                reviewGeneratedSource(filename, source)
+                reviewGeneratedSource(filename, source, target, original)
             } catch (e: Exception) {
                 store.updateAgentRun(runId, "failed", e.message ?: "Generation failed")
                 progress.dismiss()
@@ -586,37 +672,72 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun reviewGeneratedSource(filename: String, source: String) {
+    private fun reviewGeneratedSource(filename: String, source: String, target: DocumentFile? = null, original: String? = null) {
         val rootUri = projectTreeUri ?: run { Toast.makeText(this, "Select a project folder first.", Toast.LENGTH_LONG).show(); return }
         val editor = EditText(this).apply {
             setText(source); setTextColor(white); setTypeface(Typeface.MONOSPACE); textSize = 11f
             minLines = 12; maxLines = 24; gravity = Gravity.TOP
         }
         val scroller = ScrollView(this).apply { addView(editor) }
-        AlertDialog.Builder(this).setTitle("REVIEW BEFORE SAVING  ·  $filename")
-            .setMessage("Generated locally. This draft has not been compiled, tested, or independently verified.")
+        AlertDialog.Builder(this).setTitle("REVIEW BEFORE APPLYING  ·  $filename")
+            .setMessage(if (target == null) "Generated locally. This draft has not been compiled, tested, or independently verified."
+                else "Review the full replacement carefully. JARVIS will check the original has not changed and create a sibling backup before applying. No build or test is run.")
             .setView(scroller).setNegativeButton("DISCARD", null)
-            .setPositiveButton("APPROVE NEW FILE") { _, _ ->
+            .setPositiveButton(if (target == null) "APPROVE NEW FILE" else "APPROVE EDIT") { _, _ ->
                 val approvedText = editor.text.toString()
-                AlertDialog.Builder(this).setTitle("SAVE NEW FILE?")
-                    .setMessage("Create $filename in the selected project folder? Existing files will not be replaced.")
-                    .setNegativeButton("CANCEL", null).setPositiveButton("CREATE") { _, _ ->
+                AlertDialog.Builder(this).setTitle(if (target == null) "SAVE NEW FILE?" else "APPLY REVIEWED EDIT?")
+                    .setMessage(if (target == null) "Create $filename in the selected project folder? Existing files will not be replaced."
+                        else "Replace the selected file after saving a timestamped backup in the same folder?")
+                    .setNegativeButton("CANCEL", null).setPositiveButton(if (target == null) "CREATE" else "BACK UP AND REPLACE") { _, _ ->
                         try {
-                            val root = DocumentFile.fromTreeUri(this, rootUri) ?: error("Selected folder is no longer accessible.")
-                            check(root.findFile(filename) == null) { "A file with that name already exists; no file was changed." }
-                            val created = root.createFile("text/plain", filename) ?: error("Android could not create the file.")
-                            contentResolver.openOutputStream(created.uri, "w")?.use { it.write(approvedText.toByteArray(Charsets.UTF_8)) }
-                                ?: error("Android could not write the new file.")
-                            Toast.makeText(this, "Created $filename. No build or test was run.", Toast.LENGTH_LONG).show()
+                            if (target == null) {
+                                val root = DocumentFile.fromTreeUri(this, rootUri) ?: error("Selected folder is no longer accessible.")
+                                check(root.findFile(filename) == null) { "A file with that name already exists; no file was changed." }
+                                val created = root.createFile("text/plain", filename) ?: error("Android could not create the file.")
+                                contentResolver.openOutputStream(created.uri, "w")?.use { it.write(approvedText.toByteArray(Charsets.UTF_8)) }
+                                    ?: error("Android could not write the new file.")
+                                Toast.makeText(this, "Created $filename. No build or test was run.", Toast.LENGTH_LONG).show()
+                            } else {
+                                applyReviewedEdit(target, original ?: error("Original file snapshot is missing."), approvedText)
+                            }
                         } catch (e: Exception) { Toast.makeText(this, "File not saved: ${e.message}", Toast.LENGTH_LONG).show() }
                     }.show()
             }.show()
     }
 
+    private fun applyReviewedEdit(target: DocumentFile, original: String, replacement: String) {
+        val current = contentResolver.openInputStream(target.uri)?.use { it.readBytesLimited(MAX_CODING_SOURCE_BYTES) }
+            ?: error("Android could not re-read the selected file.")
+        val originalBytes = original.toByteArray(Charsets.UTF_8)
+        check(current.contentEquals(originalBytes)) { "The file changed since review began. No edit was applied; reopen it and review a fresh draft." }
+        val parent = target.parentFile ?: error("The document provider did not expose the parent folder.")
+        val name = target.name ?: error("The selected file has no name.")
+        val backupName = "$name.jarvis-backup-${System.currentTimeMillis()}"
+        check(parent.findFile(backupName) == null) { "Backup name already exists; no edit was applied." }
+        val backup = parent.createFile("text/plain", backupName) ?: error("Could not create a backup; original file was not changed.")
+        try {
+            contentResolver.openOutputStream(backup.uri, "w")?.use { it.write(originalBytes) }
+                ?: error("Could not write the backup; original file was not changed.")
+        } catch (e: Exception) {
+            backup.delete()
+            throw e
+        }
+        try {
+            contentResolver.openOutputStream(target.uri, "wt")?.use { it.write(replacement.toByteArray(Charsets.UTF_8)) }
+                ?: error("Android could not update the selected file.")
+        } catch (e: Exception) {
+            runCatching {
+                contentResolver.openOutputStream(target.uri, "wt")?.use { it.write(originalBytes) }
+            }
+            throw IllegalStateException("Edit failed. A backup is available as $backupName. ${e.message ?: "The provider may have restored the original."}", e)
+        }
+        Toast.makeText(this, "Updated $name. Backup: $backupName. Build/tests were not run.", Toast.LENGTH_LONG).show()
+    }
+
     private fun modelManagerDialog() {
         val models = modelVault.availableModels()
         val title = TextView(this).apply {
-            text = "LOCAL INFERENCE  ·  GGUF / llama.cpp\n\n${modelStateText()}\n\n${ModelCatalog.starter.format}\n${ModelCatalog.starter.license}\n\n${ModelCatalog.starter.notes}\n\nModels stay on this device. Download starts only after you choose it."
+            text = "LOCAL INFERENCE  ·  GGUF / llama.cpp\n\n${modelStateText()}\n\n${ModelCatalog.starter.title}\n${ModelCatalog.starter.repository}\n${ModelCatalog.starter.format}\n${ModelCatalog.starter.license}\n\n${ModelCatalog.starter.notes}\n\nModels stay on this device. Download starts only after you choose it."
             setTextColor(white); textSize = 13f; setPadding(dp(20), dp(4), dp(20), dp(8))
         }
         val items = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -892,11 +1013,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             box.addView(edit)
             return edit
         }
-        val base = field("HTTPS API base URL", prefs.getString("base", "https://integrate.api.nvidia.com/v1") ?: "")
-        val model = field("Model ID", prefs.getString("model", "nvidia/nemotron-3.5-lightning-30b-a3b") ?: "")
+        val base = field("Optional HTTPS API base URL", prefs.getString("base", "") ?: "")
+        val model = field("Optional model ID", prefs.getString("model", "") ?: "")
         val key = field("Your API key, encrypted on this device", secrets.read(), true)
         val speak = CheckBox(this).apply { text = "Speak replies aloud"; isChecked = prefs.getBoolean("speak", true); setTextColor(white) }
         box.addView(speak)
+        box.addView(TextView(this).apply { text = "Speech recognition language"; setTextColor(white) })
+        val speechLanguages = listOf("Device default", "English (India)", "Malayalam (India)")
+        val speechLanguageCodes = listOf("", "en-IN", "ml-IN")
+        val speechLanguage = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, speechLanguages)
+            setSelection(speechLanguageCodes.indexOf(prefs.getString("speech_language", "")).coerceAtLeast(0))
+        }
+        box.addView(speechLanguage)
         val remoteFallback = CheckBox(this).apply {
             text = "Allow this remote endpoint when no local model is loaded"
             isChecked = prefs.getBoolean("allow_remote_fallback", false)
@@ -915,7 +1044,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         box.addView(voicePicker)
         AlertDialog.Builder(this).setTitle("JARVIS CONFIGURATION")
-            .setMessage("AI is optional. Use a model and endpoint enabled for your account. Never share your API key.")
+            .setMessage("Remote AI is optional and off by default. Requests sent to your endpoint leave this device; check that provider's privacy and pricing. JARVIS will not enable billing or switch to another model automatically. Never share your API key.")
             .setView(box).setNegativeButton("CANCEL", null)
             .setNeutralButton("DISCONNECT AI") { _, _ ->
                 prefs.edit().remove("base").remove("model").apply()
@@ -931,6 +1060,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     prefs.edit().putString("base", endpoint).putString("model", model.text.toString().trim())
                         .putBoolean("speak", speak.isChecked).putBoolean("allow_remote_fallback", remoteFallback.isChecked)
                         .putFloat("speech_rate", (rate.progress + 5) / 10f)
+                        .putString("speech_language", speechLanguageCodes[speechLanguage.selectedItemPosition])
                         .putString("voice", if (pickedVoice == "System default") "" else pickedVoice).apply()
                     secrets.save(key.text.toString().trim())
                     if (ttsReady) {
@@ -971,6 +1101,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to JARVIS")
+                prefs.getString("speech_language", "")?.takeIf { it.isNotBlank() }?.let {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, it)
+                }
             }
             startActivityForResult(intent, 41)
         } catch (_: Exception) {
@@ -1038,6 +1171,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private inner class ReactorView(context: Context) : View(context) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var rotation = 0f
+        private val rotationAnimator = ValueAnimator.ofFloat(0f, 360f).apply {
+            duration = 8_000L
+            repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { rotation = it.animatedValue as Float; invalidate() }
+        }
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            rotationAnimator.start()
+        }
+
+        override fun onDetachedFromWindow() {
+            rotationAnimator.cancel()
+            super.onDetachedFromWindow()
+        }
+
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             val x = width / 2f
@@ -1056,6 +1206,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             p.strokeWidth = dp(3).toFloat()
             p.color = cyan
             canvas.drawArc(x - r + dp(11), y - r + dp(11), x + r - dp(11), y + r - dp(11), -90f, 278f, false, p)
+            p.strokeWidth = dp(2).toFloat()
+            p.color = 0xFFFFB454.toInt()
+            canvas.drawArc(x - r + dp(4), y - r + dp(4), x + r - dp(4), y + r - dp(4), rotation, 46f, false, p)
             p.style = Paint.Style.FILL
             p.textAlign = Paint.Align.CENTER
             p.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)

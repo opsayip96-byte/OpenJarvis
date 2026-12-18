@@ -84,7 +84,6 @@ class JarvisIntelligence(
             answer = ""
         }
         if (answer.isBlank()) answer = "I could not produce a verified answer. Please try a narrower request."
-        memory.rememberTurn(userText, answer)
         return IntelligenceResult(answer, confidence, specialist.displayName, usedTools, verified)
     }
 

@@ -40,19 +40,74 @@ jobs:
         with:
           gradle-version: '8.13'
 
+      - name: Prepare optional release signing
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
+            echo "JARVIS_RELEASE_SIGNING_ENABLED=false" >> "$GITHUB_ENV"
+            echo "Release signing secrets are not configured; only a debug APK will be built."
+          else
+            KEYSTORE_PATH="$RUNNER_TEMP/jarvis-release.jks"
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            test -s "$KEYSTORE_PATH"
+            {
+              echo "JARVIS_RELEASE_STORE_FILE=$KEYSTORE_PATH"
+              echo "JARVIS_RELEASE_STORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "JARVIS_RELEASE_KEY_ALIAS=$KEY_ALIAS"
+              echo "JARVIS_RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
+              echo "JARVIS_RELEASE_SIGNING_ENABLED=true"
+            } >> "$GITHUB_ENV"
+          fi
+
       - name: Run Android checks and build debug APK
         working-directory: android
-        run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
+        run: |
+          gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
+          if [[ "$JARVIS_RELEASE_SIGNING_ENABLED" == "true" ]]; then
+            gradle --no-daemon assembleRelease
+          fi
 
-      - name: Verify debug APK
+      - name: Verify debug APK metadata and integrity
         shell: bash
-        run: test -s android/app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK")"
+          grep -F "package: name='com.openjarvis.android.debug'" <<< "$BADGING"
+          grep -F "sdkVersion:'33'" <<< "$BADGING"
+          grep -F "native-code: 'arm64-v8a'" <<< "$BADGING"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -v 4 "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          sha256sum "$APK"
+
+      - name: Verify signed release APK
+        if: env.JARVIS_RELEASE_SIGNING_ENABLED == 'true'
+        shell: bash
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          sha256sum "$APK"
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
           name: JARVIS-Android-debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload signed release APK
+        if: env.JARVIS_RELEASE_SIGNING_ENABLED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS-Android-release-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
 

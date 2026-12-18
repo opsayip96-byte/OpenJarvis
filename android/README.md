@@ -17,11 +17,13 @@ Repository-scoped Codex workflows for this app are documented in [Android Codex 
 - Text, JSON and CSV attachment extraction with a bounded file size; unsupported document formats are identified rather than misrepresented as analyzed.
 - Request cancellation, installed Android TTS voice selection and speaking-rate control.
 - API key encrypted with Android Keystore AES-GCM and stored locally.
+- Conversation sessions can be created, resumed and deleted independently in the local SQLite store.
+- Coding workspace inspects bounded small files, drafts new files and proposes edits to existing small files with two approvals, a timestamped backup and a check that the source has not changed since review.
 - AI is optional. Offline local tools work without an API key.
 - First-party local intelligence orchestration and GGUF model management backed by the Arm Android llama.cpp binding.
 - Models are user-selected, downloaded/imported on demand, and kept outside the APK. A small Qwen2.5 1.5B Q4_K_M starter is listed with size and storage estimates; it is not automatically downloaded.
 - Local specialist routing, bounded tool calls, SQLite conversation context, explicit user-approved memory and agent-run history.
-- SAF project workspace can inspect bounded text files and draft a new source file for review and explicit creation approval. Existing files are not overwritten; generation is not a build or test.
+- SAF project workspace can inspect bounded text files, draft new files and propose edits to existing files with explicit review, backup and concurrent-change checks. Generation is not a build or test.
 
 ## Build
 
@@ -41,7 +43,9 @@ APK output:
 2. Select **JARVIS Android APK**.
 3. Run workflow manually, or push an Android source change.
 4. Open a completed run and download **JARVIS-Android-debug-APK** under Artifacts.
-5. Extract the ZIP and install `app-debug.apk` on the Android phone.
+5. Extract the ZIP and install `app-debug.apk` on Android 13+ ARM64.
+
+The workflow also builds and uploads `JARVIS-Android-release-APK` when all four signing secrets are configured: `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEYSTORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS`, and `ANDROID_RELEASE_KEY_PASSWORD`. Without them, only the debug APK is built. Signing material is never committed.
 
 ## Configure AI
 
@@ -60,6 +64,6 @@ Notes, tasks and chat history are stored in the app's private SQLite database. C
 
 The app's identity is its local-first JARVIS intelligence system, not a bundle of paid chatbot integrations. A small on-device model does not match frontier subscription services. Optional remote OpenAI-compatible chat remains available only when configured and explicitly enabled; no automatic provider/model switch or paid fallback occurs.
 
-Speech input uses Android's installed recognizer and may require network access; replies use installed Android TextToSpeech voices. No wake word or arbitrary voice cloning is provided. Local GGUF is text-only in this implementation. PDF/DOCX/spreadsheet parsing, OCR, audio/video, semantic embeddings, arbitrary phone automation, shell execution, running project tests and build self-repair are not implemented. Coding workspace drafts new files only and will not claim that they compile. See [STATUS.md](STATUS.md) and [../PROJECT_PROGRESS.md](../PROJECT_PROGRESS.md) for evidence and limits.
+Speech input uses Android's installed recognizer and may require network access; replies use installed Android TextToSpeech voices. No wake word or arbitrary voice cloning is provided. Local GGUF is text-only in this implementation. PDF/DOCX/spreadsheet parsing, OCR, audio/video, semantic embeddings, arbitrary phone automation, shell execution, running project tests and build self-repair are not implemented. Coding workspace does not execute generated code or claim that it compiles. See [STATUS.md](STATUS.md) and [../PROJECT_PROGRESS.md](../PROJECT_PROGRESS.md) for evidence and limits.
 
 This source tree has not yet produced a locally verified APK in the ARM64 PRoot environment: AGP's AAPT2 host executable is x86_64. Run the included workflow or build on an x86_64 host, then install on Android 13+ ARM64 hardware before release. No physical-device testing is claimed.

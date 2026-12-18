@@ -76,6 +76,29 @@ class AttachmentTextExtractorTest {
         assertThrows(Exception::class.java) { PdfTextExtractor.extract(context, "not a PDF".toByteArray()) }
     }
 
+    @Test fun enforcesPdfPageAndExtractedTextLimits() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        PDFBoxResourceLoader.init(context)
+        val manyPages = ByteArrayOutputStream().use { output ->
+            PDDocument().use { document -> repeat(201) { document.addPage(PDPage()) }; document.save(output) }
+            output.toByteArray()
+        }
+        assertThrows(IllegalArgumentException::class.java) { PdfTextExtractor.extract(context, manyPages) }
+
+        val largeTextPdf = ByteArrayOutputStream().use { output ->
+            PDDocument().use { document ->
+                val page = PDPage(); document.addPage(page)
+                PDPageContentStream(document, page).use { stream ->
+                    stream.beginText(); stream.setFont(PDType1Font.HELVETICA, 8f); stream.newLineAtOffset(10f, 10f)
+                    stream.showText("A".repeat(120_001)); stream.endText()
+                }
+                document.save(output)
+            }
+            output.toByteArray()
+        }
+        assertThrows(Exception::class.java) { PdfTextExtractor.extract(context, largeTextPdf) }
+    }
+
     private fun docx(xml: String) = zip("word/document.xml", xml)
     private fun zipFiles(files: Map<String, String>): ByteArray = ByteArrayOutputStream().use { bytes ->
         ZipOutputStream(bytes).use { zip -> files.forEach { (name, content) ->

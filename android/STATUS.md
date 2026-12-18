@@ -14,17 +14,18 @@ Status is split by evidence level. A successful Gradle build and physical device
 - Optional remote provider error messages omit response bodies and successful response bodies are limited to 2 MB to reduce credential disclosure and memory exhaustion risk.
 - Selected DOCX attachments are extracted offline using bounded ZIP/XML parsing; XML document type processing is disabled. Tests cover paragraph order, malformed input, missing content and external-entity non-expansion.
 - XLSX first conventional worksheet extraction handles shared and inline strings, booleans and cached cell values, without formula recalculation. ZIP expansion and result size are bounded.
-- Offline PDF text extraction is implemented with PDFBox Android, capped at 5 MB, 200 pages and 120,000 output characters; scanned-page OCR is explicitly unavailable. CI verification is pending.
-- Tests cover session management, database migration, tool schemas, cancellation, GGUF header sanity, DOCX extraction, XLSX values, ZIP expansion and provider error redaction. Run `50357790408` passed 19 tests.
+- Offline PDF text extraction is implemented with PDFBox Android, capped at 5 MB, 200 pages and 120,000 output characters; scanned-page OCR is explicitly unavailable. Basic extraction passed CI; the new page/output-limit tests await CI.
+- Generated-PDF extraction and malformed-PDF rejection passed in run `50359892801`; newer page and output-limit tests await CI.
+- Tests cover session management, database migration, tool schemas, cancellation, GGUF header sanity, DOCX extraction, XLSX values, ZIP expansion, PDF extraction and provider error redaction. Run `50359892801` passed 20 tests.
 - The UI exposes model management, intelligence status, agent activity, memory management, voice settings, coding workspace, image/file selection and camera launch.
 - Pending image attachments show a downsampled preview, file attachments show extracted-content size, and REMOVE clears the pending attachment. Thumbnail decoding runs off the UI thread.
 - Optional remote endpoint remains opt-in; it is not the JARVIS identity or required for offline local tools. Offline GGUF runtime currently handles text only; image requests are not falsely analyzed locally.
 - Unit tests cover agent routing, registry approvals and tool-result continuation.
-- GitHub Actions tested, linted, built, verified and uploaded an ARM64 debug APK on runner `50357790408`. Optional release signing requires user-managed secrets and was not enabled.
+- GitHub Actions tested, linted, built, verified and uploaded an ARM64 debug APK on runner `50359892801`. Optional release signing requires user-managed secrets and was not enabled.
 
 ## Implemented but not verified
 
-- Main Kotlin compilation passed with `:app:compileDebugKotlin -x :app:processDebugResources`. Full verification came from run `50357790408`: 19 unit tests, lint with 0 errors/45 warnings, APK build and metadata/alignment/signature checks. APK was downloaded and ZIP-validated locally. ARM64 PRoot cannot run the x86_64 AAPT2.
+- Main Kotlin compilation passed with `:app:compileDebugKotlin -x :app:processDebugResources`. Full verification came from run `50359892801`: 20 unit tests, lint with 0 errors/54 warnings, APK build and metadata/alignment/signature checks. APK was downloaded and ZIP-validated locally. ARM64 PRoot cannot run the x86_64 AAPT2.
 - Arm llama.cpp model loading and token streaming on supported physical ARM64 Android devices.
 - Model download behavior, SAF import, camera result, speech recognition and TTS on a device.
 

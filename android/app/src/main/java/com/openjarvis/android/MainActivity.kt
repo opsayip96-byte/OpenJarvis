@@ -325,9 +325,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val selected = items[index]
                 if (store.selectConversation(selected.id)) renderConversation(selected.id)
             }
-            .setPositiveButton("NEW CONVERSATION") { _, _ -> newConversation() }
-            .setNeutralButton("DELETE") { _, _ -> chooseConversationToDelete() }
-            .setNegativeButton("CLOSE", null).show()
+            .setPositiveButton("EXPORT CURRENT") { _, _ -> exportCurrentConversation() }
+            .setNeutralButton("NEW CONVERSATION") { _, _ -> newConversation() }
+            .setNegativeButton("DELETE") { _, _ -> chooseConversationToDelete() }
+            .show()
+    }
+
+    private fun exportCurrentConversation() {
+        val id = store.activeConversationId()
+        val turns = store.recentChat(100, id)
+        if (turns.isEmpty()) {
+            Toast.makeText(this, "This conversation has no saved messages to export.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val transcript = turns.joinToString("\n\n") { line ->
+            "${if (line.role == "user") "YOU" else "JARVIS"}:\n${line.body}"
+        }
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "JARVIS conversation export")
+            putExtra(Intent.EXTRA_TEXT, "JARVIS local conversation (latest ${turns.size} messages)\n\n$transcript")
+        }, "Export JARVIS conversation"))
     }
 
     private fun chooseConversationToDelete() {

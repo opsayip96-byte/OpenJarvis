@@ -14,12 +14,12 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 | Area | Current state | Acceptance still required |
 |---|---|---|
 | Native app identity and launch | Partial: Kotlin `Activity`, platform Views, JARVIS launcher, API 33 minimum | Verify install/launch on API 33+ ARM64; add lifecycle/error tests |
-| Core conversation | Partial: SQLite transcript with persistent sessions, titles, new/select/delete/history controls, single worker and stop action | Verify session UI, network errors, cancellation, streaming and no duplicate history on device |
+| Core conversation | Partial: SQLite transcript with persistent sessions, titles, new/select/delete/history, user-initiated share export, single worker and stop action | Verify session/export UI, network errors, cancellation, streaming and no duplicate history on device |
 | First-party intelligence | Partial: runtime interface, local llama.cpp wrapper, bounded tool loop and keyword specialties | Add typed request/result contracts, planning/task state, confidence policy, context compaction, runtime selection and mocked tests |
 | Local inference/model vault | Partial: Arm `ai-chat` GGUF, one opt-in Qwen starter, SAF import, DownloadManager and header check | Test valid/incompatible/corrupt files, checksum/metadata, storage failure/cancel, model unload/memory/thermal safeguards and real phone inference |
 | External models/providers | Optional OpenAI-compatible endpoint only; default fallback off | Keep optional; add adapter contract only if needed. Never auto-route to paid models. Test invalid endpoint/auth/rate-limit/error redaction |
 | Tools and Android integrations | Partial: time, battery, note search, approved note write and app intents; typed schemas reject invalid inputs pre-execution | Verify schema tests in CI; add execution logging and supported Android actions with permission/confirmation |
-| Memory | Partial: explicit approved memories, edit/delete UI and lexical matching; Robolectric coverage for recall/edit/delete and v1 migration | Add indexing, export/import, backup, semantic retrieval and retention controls |
+| Memory | Partial: explicit approved memories, edit/delete UI, share export and lexical matching; Robolectric coverage for recall/edit/delete and v1 migration | Add indexing, import, encrypted backup, semantic retrieval and retention controls |
 | Agents | Partial: specialty labels and one bounded tool cycle, persisted run display | Implement real agent/task state machine, dependencies, progress, retry caps, cancellation and failure tests; no unsupported autonomous claims |
 | Software engineer | Partial: SAF folder selection, 12 KB text inspection, review-gated new-file generation and existing-file edits with a timestamped backup and concurrent-change check | Add visible diff, protected command runner or isolated execution, test/build logs, git checkpointing and verified self-repair tests |
 | Voice input/output | Partial: Android recognition activity and installed TTS voice/rate controls | Test English/Malayalam available locales, errors, interruption, voice selection and device behavior |
@@ -63,6 +63,7 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 - [x] Run CI after provider error redaction/response bounding changes in commit `587e3b99`; run `50357790408` passed and artifact was downloaded/verified.
 - [x] Run CI after asynchronous image preview/removal UI and PDF extraction; run `50359892801` passed.
 - [ ] Run CI after adding PDF page/output-bound tests and Maven Central mirror settings; Kotlin main sources compile, but unit test execution requires x86_64.
+- [ ] Run CI after adding current-conversation share export in the history dialog; the Activity's Kotlin-only compile passed.
 - [x] GitHub workflow run `50359229165` stopped during dependency resolution because Maven Central returned HTTP 429. Added Google's documented Maven Central mirror ahead of Central in Gradle plugin and dependency repositories; verify in the next CI run.
 - [ ] No emulator or physical Android device is attached.
 

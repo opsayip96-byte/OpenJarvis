@@ -19,6 +19,7 @@ Status is split by evidence level. A successful Gradle build and physical device
 - Tests cover session management, database migration, tool schemas, cancellation, GGUF header sanity, DOCX extraction, XLSX values, ZIP expansion, PDF extraction and provider error redaction. Run `50359892801` passed 20 tests.
 - The UI exposes model management, intelligence status, agent activity, memory management, voice settings, coding workspace, image/file selection and camera launch.
 - Pending image attachments show a downsampled preview, file attachments show extracted-content size, and REMOVE clears the pending attachment. Thumbnail decoding runs off the UI thread.
+- Current conversation export is user-initiated through Android's share sheet and includes at most 100 recent saved messages.
 - Optional remote endpoint remains opt-in; it is not the JARVIS identity or required for offline local tools. Offline GGUF runtime currently handles text only; image requests are not falsely analyzed locally.
 - Unit tests cover agent routing, registry approvals and tool-result continuation.
 - GitHub Actions tested, linted, built, verified and uploaded an ARM64 debug APK on runner `50359892801`. Optional release signing requires user-managed secrets and was not enabled.
@@ -33,7 +34,7 @@ Status is split by evidence level. A successful Gradle build and physical device
 
 - Conversation orchestration is bounded and single-agent at a time; planning is prompt-guided and specialist routing is keyword based. It is not frontier-level autonomous reasoning or a reliable multi-agent dependency graph.
 - Coding can inspect bounded individual files, create new files and apply reviewed edits with backup. It does not run shell commands/builds/tests, create commits or self-repair projects.
-- Memory recall is lexical. Embeddings, semantic retrieval, import/export and backup are absent.
+- Memory recall is lexical. Sharing saved memories and exporting recent conversations are implemented; memory import, semantic retrieval/embeddings and database backup are absent.
 - Image analysis is only sent to an explicitly enabled user-configured compatible remote endpoint. No local vision model or OCR pipeline is installed.
 - File input supports bounded text, JSON/CSV, DOCX, first conventional XLSX worksheet and PDF text extraction. XLSX cached formula values are read without recalculation. Audio/video analysis is absent.
 - Voice uses Android's installed speech recognizer and TTS. Custom voice asset import, cloned voices, a wake-word service and continuous conversational voice loop are absent.

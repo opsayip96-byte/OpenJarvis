@@ -23,6 +23,7 @@ Repository-scoped Codex workflows for this app are documented in [Android Codex 
 - API key encrypted with Android Keystore AES-GCM and stored locally.
 - Provider error bodies are not included in user-facing errors; successful response reading is capped at 2 MB.
 - Conversation sessions can be created, resumed and deleted independently in the local SQLite store.
+- Conversations can be exported through Android's share sheet after an explicit user action (latest 100 saved messages).
 - Coding workspace inspects bounded small files, drafts new files and proposes edits to existing small files with two approvals, a timestamped backup and a check that the source has not changed since review.
 - AI is optional. Offline local tools work without an API key.
 - First-party local intelligence orchestration and GGUF model management backed by the Arm Android llama.cpp binding.

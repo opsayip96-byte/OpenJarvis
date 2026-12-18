@@ -7,6 +7,7 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 
 class JarvisIntelligenceTest {
     @Test fun routesCommonTaskTypesToSpecialists() {
@@ -38,9 +39,52 @@ class JarvisIntelligenceTest {
         val result = JarvisIntelligence(runtime, registry, memory).respond("What time is it?", {})
         assertEquals("The clock tool returned 12:30.", result.answer)
         assertEquals(listOf("clock"), result.toolActions)
-        assertTrue(result.verified)
+        assertFalse("Model-generated prose is not independently verified", result.verified)
         assertEquals(2, runtime.prompts.size)
         assertTrue(runtime.prompts.last().contains("12:30"))
+    }
+
+    @Test fun approvalDeniedIsPassedBackWithoutExecutingWrite() = runBlocking {
+        var writes = 0
+        val registry = JarvisToolRegistry().apply {
+            register(FunctionalTool("write_note", "Write note", ToolRisk.LOCAL_WRITE) {
+                writes++
+                ToolResult("ok", "written")
+            })
+        }
+        val runtime = FakeRuntime(listOf(
+            "{\"type\":\"tool\",\"name\":\"write_note\",\"arguments\":{}}",
+            "The note was not saved because approval was not granted."
+        ))
+        val result = JarvisIntelligence(runtime, registry, FakeMemory()).respond("Save this", {})
+
+        assertEquals(0, writes)
+        assertEquals(listOf("write_note"), result.toolActions)
+        assertTrue(runtime.prompts.last().contains("approval_required"))
+        assertFalse(result.verified)
+    }
+
+    @Test fun cancellationInterruptsTokenCollection() {
+        val runtime = FakeRuntime(listOf("first", "second"))
+        val checks = AtomicInteger()
+        try {
+            runBlocking {
+                JarvisIntelligence(runtime, JarvisToolRegistry(), FakeMemory()).respond("cancel", {}, {
+                    checks.incrementAndGet() >= 3
+                })
+            }
+            fail("Expected cancellation")
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            assertEquals(1, runtime.prompts.size)
+        }
+    }
+
+    @Test fun malformedToolJsonIsReturnedAsUntrustedPlainText() = runBlocking {
+        val raw = "This is malformed: {not a tool call}"
+        val result = JarvisIntelligence(FakeRuntime(listOf(raw)), JarvisToolRegistry(), FakeMemory()).respond("Hi", {})
+        assertEquals(raw, result.answer)
+        assertTrue(result.toolActions.isEmpty())
+        assertFalse(result.verified)
     }
 
     private class FakeRuntime(private val outputs: List<String>) : InferenceRuntime {

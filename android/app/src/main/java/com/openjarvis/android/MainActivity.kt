@@ -513,7 +513,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun chooseProjectFolder() {
-        try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 46) }
+        try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+            )
+            startActivityForResult(intent, 46)
+        }
         catch (_: Exception) { Toast.makeText(this, "Android folder picker is unavailable.", Toast.LENGTH_LONG).show() }
     }
 
@@ -983,8 +989,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         } else if (requestCode == 46 && resultCode == Activity.RESULT_OK) {
             val uri = data?.data ?: return
             try {
-                val grantFlags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                contentResolver.takePersistableUriPermission(uri, grantFlags)
+                contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
                 projectTreeUri = uri
                 prefs.edit().putString("project_tree_uri", uri.toString()).apply()
                 Toast.makeText(this, "Project folder access saved.", Toast.LENGTH_SHORT).show()

@@ -65,7 +65,9 @@ class JarvisIntelligence(
             if (directive == null || directive.optString("type") != "tool") {
                 answer = directive?.optString("answer")?.ifBlank { raw.toString().trim() } ?: raw.toString().trim()
                 confidence = directive?.takeIf { it.has("confidence") }?.optDouble("confidence")?.coerceIn(0.0, 1.0)
-                verified = answer.isNotBlank() && !isCancelled()
+                // Generation alone is not independent verification. Callers may label the response complete,
+                // but must not present it as checked until a verifier exists and has run.
+                verified = false
                 break
             }
             if (step >= MAX_TOOL_STEPS) {

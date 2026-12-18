@@ -48,8 +48,8 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 - [x] Gradle dependency resolution and manifest merge ran. The Arm library requires API 33, so older Android support was removed with that dependency.
 - [x] Main Kotlin source task passed using `:app:compileDebugKotlin -x :app:processDebugResources`. This is a Kotlin-only check and does not validate Android resources, tests or an APK.
 - [ ] Full local build is blocked at `processDebugResources`: Google AAPT2 is x86_64 and cannot execute in this ARM64 PRoot. Ubuntu ARM `aapt` is not an AAPT2 replacement.
-- [ ] Test source/task, lint and package metadata are not yet verified. The test compile attempt skipped resource generation and then lacked the required `R.jar`.
-- [ ] GitHub workflow has not yet been run. Branch commits have not yet been pushed in this continuation.
+- [x] GitHub x86_64 run `50347092395` compiled the Android main/test sources, passed `testDebugUnitTest`, and ran `assembleDebug`; `lintDebug` failed on `WrongConstant` for persisted SAF URI flags, so workflow verification/artifact upload did not run. That finding is fixed in the current unpushed change.
+- [ ] Re-run GitHub workflow after the lint correction and expanded database/orchestration tests. Verify final artifact metadata and download the artifact before marking APK acceptance.
 - [ ] No emulator or physical Android device is attached.
 
 ## Execution order

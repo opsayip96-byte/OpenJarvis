@@ -34,7 +34,28 @@ class AttachmentTextExtractorTest {
         assertThrows(IllegalArgumentException::class.java) { AttachmentTextExtractor.extractDocx(ByteArray(5 * 1024 * 1024 + 1)) }
     }
 
+    @Test fun extractsSharedAndInlineXlsxCellValuesAsRows() {
+        val shared = """<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Name</t></si><si><t>JARVIS</t></si></sst>"""
+        val sheet = """<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+            <row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Count</t></is></c></row>
+            <row r="2"><c r="A2" t="s"><v>1</v></c><c r="B2"><v>2</v></c></row>
+        </sheetData></worksheet>"""
+        val xlsx = zipFiles(mapOf("xl/sharedStrings.xml" to shared, "xl/worksheets/sheet1.xml" to sheet))
+        assertEquals("Name\tCount\nJARVIS\t2", AttachmentTextExtractor.extractXlsx(xlsx))
+    }
+
+    @Test fun rejectsZipExpansionAboveLimit() {
+        val bomb = zip("word/document.xml", "x".repeat(2 * 1024 * 1024 + 1))
+        assertThrows(IllegalArgumentException::class.java) { AttachmentTextExtractor.extractDocx(bomb) }
+    }
+
     private fun docx(xml: String) = zip("word/document.xml", xml)
+    private fun zipFiles(files: Map<String, String>): ByteArray = ByteArrayOutputStream().use { bytes ->
+        ZipOutputStream(bytes).use { zip -> files.forEach { (name, content) ->
+            zip.putNextEntry(ZipEntry(name)); zip.write(content.toByteArray(Charsets.UTF_8)); zip.closeEntry()
+        } }
+        bytes.toByteArray()
+    }
     private fun zip(name: String, content: String): ByteArray = ByteArrayOutputStream().use { bytes ->
         ZipOutputStream(bytes).use { zip ->
             zip.putNextEntry(ZipEntry(name))

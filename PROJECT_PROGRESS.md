@@ -26,13 +26,13 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 | Wake word / continuous voice | Not implemented | Implement opt-in permissioned foreground service with persistent notification, screen/background limits, sensitivity, battery handling and service tests; handset test required |
 | Images/camera/vision | Partial: SAF image and camera intent; remote image only if explicitly enabled; GGUF is text-only | Add preview/remove/multiple image handling and real local vision/OCR or accurately expose optional endpoint support; test picker/camera/large/invalid images |
 | Audio/video | Not implemented | Add real import/recording, metadata, extraction/transcription/frame sampling, compatible inference and playback with cancellation/privacy tests |
-| Documents/files | Partial: bounded TXT/JSON/CSV and DOCX extraction via bounded SAF input, ZIP and secure XML parsing; DOCX tests added | Verify the DOCX tests in CI; add PDF/XLSX parsers, attachment previews, summaries/search/export and malformed/large-file tests |
+| Documents/files | Partial: bounded TXT/JSON/CSV, DOCX and first-sheet XLSX extraction; Office ZIP expansion and XML processing are bounded, DOCX external entity processing disabled; DOCX tests pass in CI, XLSX and ZIP-bomb tests await CI | Add PDF extraction, attachment previews, summaries/search/export and additional malformed-file tests |
 | Web/science/research | Not implemented | Add a free/user-authorized public retrieval layer with citations/timestamps, timeouts and source tests; offline mode must explain unavailable live facts |
 | UI redesign | Partial: existing HUD dashboard plus added dialogs/actions; still platform Views | Implement complete accessible responsive screen structure and refined design; every control functional; add navigation/UI tests and handset review |
 | Security/privacy | Partial: Keystore AES-GCM API key, HTTPS-only optional endpoint, approval for one note write | Audit every data flow; validate bounded inputs/files/model URLs, redact logs, least privilege, secure DB/backup, approval tests and secret scan |
 | Reliability/performance | Partial: worker thread and request disconnect/cancel | Add bounded retry/backoff, lifecycle disposal, cache rules, memory/thermal checks, offline recovery and deterministic tests |
-| Automated tests | Partial: orchestration, tool schema/approval, store migration/sessions and GGUF header tests added | Run full suite; add UI/instrumentation and runtime adapter tests where possible; fix failures |
-| CI/APK | Workflow uses JDK 17, Gradle 8.13, SDK 36; checks APK metadata, alignment and signing; no verified APK yet | Verify CI, non-empty APK, package/min SDK/ABI, upload artifact and download/inspect it |
+| Automated tests | 16 unit tests pass in x86_64 CI, including orchestration, schema/approval, store migration/sessions, GGUF header and DOCX extraction | Add UI/instrumentation, provider/network failure, Android runtime and device tests |
+| CI/APK | Debug APK built and uploaded by x86_64 CI run `50355326670`; metadata, alignment, signature and artifact ZIP integrity verified | Keep CI green for later changes; optional signed release requires user-managed signing secrets |
 | Physical device | Not tested: no attached handset/emulator | Install the artifact on API 33+ ARM64 device; verify permissions, model, voice, camera, UI, memory, temperature and battery |
 
 ## Audit notes
@@ -51,20 +51,20 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 - [ ] Full local build is blocked at `processDebugResources`: Google AAPT2 is x86_64 and cannot execute in this ARM64 PRoot. Ubuntu ARM `aapt` is not an AAPT2 replacement.
 - [x] GitHub x86_64 run `50347092395` compiled sources, passed the initial 3 unit tests, and ran `assembleDebug`; `lintDebug` found a `WrongConstant` SAF grant issue.
 - [x] GitHub run `50347931246` compiled the 9 then-current tests; 8 passed, and the cancellation test failed because its fake emitted a single token. The test fixture now emits chunks. `lintDebug` and final artifact verification did not run in that attempt.
-- [ ] Re-run GitHub workflow after the cancellation-fixture fix and latest coding/model changes. Verify final test/lint/package metadata and download the artifact before marking APK acceptance.
+- [x] GitHub run `50355326670` for commit `f712f2b9` passed 16 unit tests, lint (0 errors, 45 warnings), full debug APK build, package metadata, API 33 minimum, ARM64 ABI, alignment and signature verification. Downloaded APK is 13,860,673 bytes, ZIP validation passed, SHA-256 `ed779b8b9ed9c0ef912b4bc4c91ab9201110e0e58d16385270e7b87d847147b4`.
+- [ ] Run tests/build for XLSX first-worksheet extraction and expanded ZIP-bomb limits before marking these latest source changes verified.
 - [x] Kotlin-only compilation after conversation-session and schema changes passed (`:app:compileDebugKotlin -x :app:processDebugResources`; Android resource processing excluded).
 - [x] GitHub run `50351429660` succeeded on x86_64: 13 unit tests, lint (0 errors, 45 warnings), debug APK assembled, metadata verified (package `com.openjarvis.android.debug`, min SDK 33, ABI `arm64-v8a`), zipalign/apksigner checks passed and artifact uploaded/downloaded. Downloaded APK size: 13,856,301 bytes; local ZIP integrity check passed; SHA-256 `0c438d4b249c516e6d32c079781a2f0fbcda0d49c638e6fb7852a15499be724c`.
-- [ ] Run CI again after adding DOCX extraction and tests; previous APK corresponds to commit `02286938`, before this DOCX slice.
+- [x] Run CI after adding DOCX extraction and tests; run `50355326670` passed and its APK artifact was downloaded and verified.
 - [x] DOCX initial CI run `50352758082` caught two unresolved XML factory constants before tests/resource packaging. Replaced that implementation with Android's streaming XML pull parser and bounded input; Kotlin-only compilation now passes. DOCX tests and packaging still require the next CI run.
 - [x] CI retry `50353436204` compiled the corrected parser and ran 16 tests; 15 passed, while one failed because the new parser test lacked Robolectric. Added the Android test runner to that test; rerun pending.
 - [x] CI run `50354781117` ran 16 tests; malformed/unsafe XML tests passed, but the content test exposed that the pull-parser factory defaults to namespace-unaware. Explicitly enabled namespace awareness; rerun pending.
-- [ ] Run expanded tests, lint and full APK build on the x86_64 runner.
+- [x] Run expanded tests, lint and full APK build on the x86_64 runner (16 tests; run `50355326670`).
 - [ ] No emulator or physical Android device is attached.
 
 ## Execution order
 
-1. Commit/push bounded DOCX extraction and tests; run x86_64 CI and fix actual failures.
-2. Continue memory export/indexing and robust intelligence/tool boundaries.
+1. Continue PDF/XLSX/audio/video pipelines with bounded parsing and tests; implement memory export/indexing and tool boundaries.
 3. Finish real coding workspace and approved execution/verification.
 4. Build accessible multi-screen Android UI while preserving working controls.
 5. Implement media/document pipelines one format at a time with real processing and tests.
@@ -73,4 +73,4 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 
 ## Honest capability boundary
 
-This is not a frontier foundation model and no model was trained here. The local Qwen starter is small and does not equal paid frontier services. Current JARVIS work is a partial Android implementation: no full agent swarm, shell-based self-repair, local vision/audio/video, live research/science, wake word, full UI redesign, CI APK artifact or device validation has been completed yet. No API spend or provider fallback is configured by default.
+This is not a frontier foundation model and no model was trained here. The local Qwen starter is small and does not equal paid frontier services. Current JARVIS work remains a partial Android implementation: no full agent swarm, safe shell-based self-repair, local vision/audio/video, live research/science, wake word, complete UI redesign, or device validation is implemented. A debug APK artifact exists from CI run `50355326670`; it is not a production release. No API spend or provider fallback is configured by default.

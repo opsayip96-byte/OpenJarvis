@@ -47,6 +47,7 @@ import com.openjarvis.android.intelligence.JarvisToolRegistry
 import com.openjarvis.android.intelligence.LlamaCppRuntime
 import com.openjarvis.android.intelligence.ModelCatalog
 import com.openjarvis.android.intelligence.ModelVault
+import com.openjarvis.android.intelligence.ModelResourcePolicy
 import com.openjarvis.android.intelligence.StoreConversationMemory
 import com.openjarvis.android.intelligence.ToolResult
 import com.openjarvis.android.intelligence.ToolRisk
@@ -807,6 +808,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun loadLocalModel(file: java.io.File, showToast: Boolean = true) {
+        val activityManager = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+        val memory = android.app.ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
+        val powerManager = getSystemService(POWER_SERVICE) as android.os.PowerManager
+        val resourceIssue = ModelResourcePolicy.loadIssue(file.length(), memory.availMem, memory.lowMemory, powerManager.currentThermalStatus)
+        if (resourceIssue != null) {
+            status.text = "MODEL LOAD PAUSED  •  DEVICE RESOURCES"
+            modelStatus.text = resourceIssue
+            Toast.makeText(this, resourceIssue, Toast.LENGTH_LONG).show()
+            return
+        }
         runCatching { modelVault.select(file) }.onFailure {
             Toast.makeText(this, it.message ?: "Invalid model file.", Toast.LENGTH_LONG).show(); return
         }

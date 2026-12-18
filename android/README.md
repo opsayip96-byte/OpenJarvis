@@ -27,7 +27,7 @@ Repository-scoped Codex workflows for this app are documented in [Android Codex 
 - Coding workspace inspects bounded small files, drafts new files and proposes edits to existing small files with two approvals, a timestamped backup and a check that the source has not changed since review.
 - AI is optional. Offline local tools work without an API key.
 - First-party local intelligence orchestration and GGUF model management backed by the Arm Android llama.cpp binding.
-- Models are user-selected, downloaded/imported on demand, and kept outside the APK. A small Qwen2.5 1.5B Q4_K_M starter is listed with size and storage estimates; it is not automatically downloaded.
+- Models are user-selected, downloaded/imported on demand, and kept outside the APK. A small Qwen2.5 1.5B Q4_K_M starter is listed with size and storage estimates; it is not automatically downloaded. Imports are streamed, capped at 4 GB and require 512 MB of free-space headroom. Loading is paused when Android reports low memory, severe thermal stress or insufficient estimated free RAM. These estimates cannot guarantee a model will fit or perform well on a particular handset.
 - Local specialist routing, bounded tool calls, SQLite conversation context, explicit user-approved memory and agent-run history.
 - SAF project workspace can inspect bounded text files, draft new files and propose edits to existing files with explicit review, backup and concurrent-change checks. Generation is not a build or test.
 

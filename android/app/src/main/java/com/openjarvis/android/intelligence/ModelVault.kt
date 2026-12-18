@@ -28,15 +28,36 @@ class ModelVault(context: Context) {
 
     fun importFrom(context: Context, uri: Uri): File {
         directory.mkdirs()
-        val displayName = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: "imported-model.gguf"
+        var advertisedSize = -1L
+        val displayName = context.contentResolver.query(uri,
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null, null)
+            ?.use { cursor ->
+                if (!cursor.moveToFirst()) null else {
+                    val sizeColumn = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                    if (sizeColumn >= 0 && !cursor.isNull(sizeColumn)) advertisedSize = cursor.getLong(sizeColumn)
+                    cursor.getString(cursor.getColumnIndexOrThrow(android.provider.OpenableColumns.DISPLAY_NAME))
+                }
+            } ?: "imported-model.gguf"
         require(displayName.endsWith(".gguf", true)) { "Choose a .gguf model file." }
+        if (advertisedSize > 0) ModelResourcePolicy.storageIssue(advertisedSize, directory.usableSpace)
+            ?.let { throw IllegalArgumentException(it) }
         val name = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120)
         val target = uniqueFile(name)
         val temporary = File(directory, ".${target.name}.partial")
         try {
             val input = context.contentResolver.openInputStream(uri) ?: error("Android could not open this model file.")
-            input.use { source -> temporary.outputStream().buffered().use { sink -> source.copyTo(sink, 1024 * 1024) } }
+            input.use { source -> temporary.outputStream().buffered().use { sink ->
+                val buffer = ByteArray(1024 * 1024)
+                var copied = 0L
+                while (true) {
+                    val count = source.read(buffer)
+                    if (count < 0) break
+                    copied += count
+                    require(copied <= ModelResourcePolicy.MAX_MODEL_BYTES) { "Models larger than 4 GB are not supported." }
+                    ModelResourcePolicy.storageIssue(count.toLong(), directory.usableSpace)?.let { throw IllegalArgumentException(it) }
+                    sink.write(buffer, 0, count)
+                }
+            } }
             require(hasGgufHeader(temporary)) { "The selected file does not have a valid GGUF header." }
             check(temporary.renameTo(target)) { "Could not finalize the imported model." }
             return target
@@ -46,6 +67,7 @@ class ModelVault(context: Context) {
     fun downloadStarter(downloadManager: DownloadManager): Long {
         checkNotNull(externalDownloads) { "Android external app storage is unavailable. Import a model from device storage instead." }
         directory.mkdirs()
+        ModelResourcePolicy.storageIssue(ModelCatalog.starter.estimatedBytes, directory.usableSpace)?.let { throw IllegalStateException(it) }
         val target = File(directory, ModelCatalog.starter.filename)
         require(!target.exists()) { "The starter model is already downloaded." }
         val request = DownloadManager.Request(Uri.parse(ModelCatalog.starter.downloadUrl))

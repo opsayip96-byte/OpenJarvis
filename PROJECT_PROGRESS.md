@@ -16,7 +16,7 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 | Native app identity and launch | Partial: Kotlin `Activity`, platform Views, JARVIS launcher, API 33 minimum | Verify install/launch on API 33+ ARM64; add lifecycle/error tests |
 | Core conversation | Partial: SQLite transcript with persistent sessions, titles, new/select/delete/history, user-initiated share export, single worker and stop action | Verify session/export UI, network errors, cancellation, streaming and no duplicate history on device |
 | First-party intelligence | Partial: runtime interface, local llama.cpp wrapper, bounded tool loop and keyword specialties | Add typed request/result contracts, planning/task state, confidence policy, context compaction, runtime selection and mocked tests |
-| Local inference/model vault | Partial: Arm `ai-chat` GGUF, one opt-in Qwen starter, SAF import, DownloadManager and header check | Test valid/incompatible/corrupt files, checksum/metadata, storage failure/cancel, model unload/memory/thermal safeguards and real phone inference |
+| Local inference/model vault | Partial: Arm `ai-chat` GGUF, one opt-in Qwen starter, SAF import, DownloadManager, header check, 4 GiB input cap, 512 MiB storage headroom and low-memory/severe-thermal/free-RAM load gates | Run new resource policy tests in CI; test valid/incompatible/corrupt files, checksum/metadata, download cancellation, model unload and real phone inference |
 | External models/providers | Optional OpenAI-compatible endpoint only; default fallback off | Keep optional; add adapter contract only if needed. Never auto-route to paid models. Test invalid endpoint/auth/rate-limit/error redaction |
 | Tools and Android integrations | Partial: time, battery, note search, approved note write and app intents; typed schemas reject invalid inputs pre-execution | Verify schema tests in CI; add execution logging and supported Android actions with permission/confirmation |
 | Memory | Partial: explicit approved memories, edit/delete UI, share export and lexical matching; Robolectric coverage for recall/edit/delete and v1 migration | Add indexing, import, encrypted backup, semantic retrieval and retention controls |
@@ -30,9 +30,9 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 | Web/science/research | Not implemented | Add a free/user-authorized public retrieval layer with citations/timestamps, timeouts and source tests; offline mode must explain unavailable live facts |
 | UI redesign | Partial: existing HUD dashboard plus added dialogs/actions; still platform Views | Implement complete accessible responsive screen structure and refined design; every control functional; add navigation/UI tests and handset review |
 | Security/privacy | Partial: Keystore AES-GCM API key, HTTPS-only optional endpoint, error-body redaction, bounded provider response/attachment/document reads, tool input validation and approval for local writes | Run new provider-error tests in CI; audit all data flows, model URLs, backup policy, least privilege and secret scans |
-| Reliability/performance | Partial: worker thread and request disconnect/cancel | Add bounded retry/backoff, lifecycle disposal, cache rules, memory/thermal checks, offline recovery and deterministic tests |
-| Automated tests | 20 unit tests pass in x86_64 CI, including orchestration, schema/approval, store migration/sessions, GGUF header, DOCX, XLSX, ZIP expansion, PDF and provider-error redaction | Add UI/instrumentation, provider/network integration, Android runtime and device tests |
-| CI/APK | Current debug APK built and uploaded by x86_64 CI run `50359892801`; metadata, alignment, signature and artifact ZIP integrity verified | Keep CI green for later changes; optional signed release requires user-managed signing secrets |
+| Reliability/performance | Partial: worker thread, request disconnect/cancel, bounded media/document/provider inputs, local-model storage/RAM/thermal gates | Add bounded retry/backoff, lifecycle disposal, cache rules and offline recovery; verify resource behavior on hardware |
+| Automated tests | 21 unit tests pass in x86_64 CI run `50361053505`, including orchestration, schema/approval, store migration/sessions, GGUF header, DOCX, XLSX, ZIP expansion, PDF limits and provider-error redaction | Add UI/instrumentation, provider/network integration, Android runtime and device tests; run new local-model resource policy unit tests |
+| CI/APK | Debug APK built and uploaded by x86_64 CI run `50361053505`; metadata, alignment, signature and artifact ZIP integrity verified | Keep CI green for later changes; optional signed release requires user-managed signing secrets |
 | Physical device | Not tested: no attached handset/emulator | Install the artifact on API 33+ ARM64 device; verify permissions, model, voice, camera, UI, memory, temperature and battery |
 
 ## Audit notes
@@ -62,8 +62,9 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 - [x] Run expanded tests, lint and full APK build on x86_64 (18 tests; run `50357250963`).
 - [x] Run CI after provider error redaction/response bounding changes in commit `587e3b99`; run `50357790408` passed and artifact was downloaded/verified.
 - [x] Run CI after asynchronous image preview/removal UI and PDF extraction; run `50359892801` passed.
-- [ ] Run CI after adding PDF page/output-bound tests and Maven Central mirror settings; Kotlin main sources compile, but unit test execution requires x86_64.
-- [ ] Run CI after adding current-conversation share export in the history dialog; the Activity's Kotlin-only compile passed.
+- [x] CI run `50361053505` passed 21 tests after adding PDF page/output-bound tests and Maven Central mirror settings. APK is 27 MB, downloaded and ZIP-validated; CI verified metadata/signature/alignment.
+- [ ] Run CI after current-conversation share export in the history dialog; the Activity's Kotlin-only compile passed.
+- [x] Model storage/RAM/thermal policy compiles locally: model import is streamed and capped at 4 GiB, storage headroom is reserved, and local model loading is gated on current Android memory/thermal status. The two added policy tests still require CI verification.
 - [x] GitHub workflow run `50359229165` stopped during dependency resolution because Maven Central returned HTTP 429. Added Google's documented Maven Central mirror ahead of Central in Gradle plugin and dependency repositories; verify in the next CI run.
 - [ ] No emulator or physical Android device is attached.
 
@@ -78,4 +79,4 @@ This is the working acceptance checklist for the Android deliverable. “Partial
 
 ## Honest capability boundary
 
-This is not a frontier foundation model and no model was trained here. The local Qwen starter is small and does not equal paid frontier services. Current JARVIS work remains a partial Android implementation: no full agent swarm, safe shell-based self-repair, local vision/audio/video, live research/science, wake word, complete UI redesign, or device validation is implemented. The latest verified debug APK artifact is from CI run `50359892801`; newer PDF-limit tests and repository mirror settings are pending CI. No API spend or provider fallback is configured by default.
+This is not a frontier foundation model and no model was trained here. The local Qwen starter is small and does not equal paid frontier services. Current JARVIS work remains a partial Android implementation: no full agent swarm, safe shell-based self-repair, local vision/audio/video, live research/science, wake word, complete UI redesign, or device validation is implemented. The latest verified debug APK artifact is from CI run `50361053505`; the current share export and local model resource safeguard changes are newer than that artifact. No API spend or provider fallback is configured by default.

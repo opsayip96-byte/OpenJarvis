@@ -1,34 +1,39 @@
-# JARVIS Android feature status
+# JARVIS Android status
 
-This status records only the Android module in this repository. “Implemented” describes source behavior; this environment has no Android SDK, Gradle executable, Java runtime or connected handset, so no Android build or device behavior is claimed as verified here.
+Status is split by evidence level. A successful Gradle build and physical device behavior are not currently verified.
 
-## Implemented in the current source
+## Implemented in source
 
-- Native launcher activity, dark dashboard, chat history, local SQLite notes/tasks/chat, battery status and supported app launching.
-- HTTPS OpenAI-compatible text chat using a user-provided endpoint, model ID and API key. The key is encrypted with an Android Keystore AES-GCM key.
-- Android speech recognition activity and TextToSpeech reply output, with installed TTS voice selection and speaking-rate settings.
-- Android Storage Access Framework image/file picker, external camera intent, image-to-data-URL vision request, and bounded text/JSON/CSV extraction.
-- Request cancellation by interrupting the worker and disconnecting the active HTTP connection.
-- GitHub Actions debug APK build, unit-test/lint task invocation, non-empty APK check and build-report artifact upload.
+- Native Android application identity, launcher, local SQLite chat/notes/tasks, settings and existing device/voice actions are preserved.
+- First-party local intelligence interfaces separate orchestration, inference, tools and memory.
+- Local inference adapter uses Arm's Android llama.cpp binding and accepts GGUF files. An opt-in Qwen2.5 1.5B Q4_K_M starter entry and explicit import/download controls are present; no model is bundled or downloaded automatically.
+- Bounded local tool orchestration, specialist routing, cancellation checks, lexical recall, explicit user-approved memories and persistent agent run states are implemented.
+- Registered local tools include time, battery, note search and approval-gated note creation.
+- Coding workspace can inspect small text files and draft a new source file for explicit review and save approval. It refuses to replace existing files and reports that it did not build or test the draft.
+- The UI exposes model management, intelligence status, agent activity, memory management, voice settings, coding workspace, image/file selection and camera launch.
+- Optional remote endpoint remains opt-in; it is not the JARVIS identity or required for offline local tools. Offline GGUF runtime currently handles text only; image requests are not falsely analyzed locally.
+- Unit tests cover agent routing, registry approvals and tool-result continuation.
+- GitHub Actions builds, tests, lints, verifies and uploads a debug APK on GitHub-hosted x86_64 runners.
 
-## Implemented but not verified in this environment
+## Implemented but not verified
 
-- Kotlin compilation and Android lint.
-- Provider compatibility for image inputs; the selected endpoint and model must support OpenAI-compatible image content blocks.
-- File picker, camera result behavior, speech recognition and installed TTS voice enumeration on real devices.
-- GitHub-hosted Android build and downloadable artifact.
+- Main Kotlin source compilation passed with `:app:compileDebugKotlin -x :app:processDebugResources`; this skips Android resource processing and is not an APK build. Unit-test source compilation, Gradle lint, APK packaging and package metadata remain unverified. The ARM64 PRoot host has no runnable Android AAPT2: Google distributes the required host binary as x86_64; Ubuntu ARM packages provide AAPT v1, not a drop-in replacement. The workflow targets an x86_64 GitHub runner but has not been executed here.
+- Arm llama.cpp model loading and token streaming on supported physical ARM64 Android devices.
+- Model download behavior, SAF import, camera result, speech recognition and TTS on a device.
 
-## Partial or absent
+## Partial
 
-- PDF/OCR and spreadsheet extraction, multiple image attachments, attachment preview/removal and persistent image storage.
-- Dedicated Gemini, Groq, OpenRouter and NVIDIA provider adapters; model catalog, free-tier checking, provider routing/failover and streaming.
-- Always-on wake word, foreground voice service, conversational listen/respond loop and imported custom voice assets.
-- On-device LLM inference/model downloads, specialized agent orchestration, autonomous repository coding/self-repair, web research and astronomy.
-- Android calendar, contacts, notifications, location, Bluetooth controls and broad device automation.
-- Android automated test coverage. The workflow invokes the standard Gradle unit-test and lint tasks, but no Android test sources currently exist.
+- Conversation orchestration is bounded and single-agent at a time; planning is prompt-guided and specialist routing is keyword based. It is not frontier-level autonomous reasoning or a reliable multi-agent dependency graph.
+- Coding can inspect bounded individual files and create new files with confirmation. It does not edit existing files, run shell commands/builds/tests, create commits or self-repair projects.
+- Memory recall is lexical. Embeddings, semantic retrieval, import/export and backup are absent.
+- Image analysis is only sent to an explicitly enabled user-configured compatible remote endpoint. No local vision model or OCR pipeline is installed.
+- File input supports bounded text extraction. PDF/DOCX/spreadsheet parsing and audio/video processing are absent.
+- Voice uses Android's installed speech recognizer and TTS. Custom voice asset import, cloned voices, a wake-word service and continuous conversational voice loop are absent.
+- UI is still implemented with Android platform views. It has gained functional model, coding and memory surfaces but is not yet the requested full premium redesign and does not use Compose.
 
-## External requirements
+## Known constraints
 
-- A JDK, Android SDK platform 35/build tools 35 and Gradle 8.9 to build locally.
-- A user-configured HTTPS OpenAI-compatible provider account, key and model. The app does not verify whether a model is free or paid; users must check provider terms and pricing.
-- Device-installed speech recognition and TTS services for voice functionality.
+- Minimum supported Android version is API 33 because the selected Arm inference library declares API 33. This excludes Android 8–12.
+- The 1.5B model is a small local model and will not match frontier subscription systems. Reserve about 3 GB storage and several GB RAM; actual latency/thermal behavior needs handset testing.
+- There is no attached Android handset or emulator, so no installation, runtime, accessibility, battery or thermal testing is claimed.
+- Local full APK build stops before Kotlin compilation because AAPT2 cannot execute on the ARM64 PRoot host. The separate Kotlin-only task passed with resource processing skipped. See `PROJECT_PROGRESS.md` for exact commands and current state.

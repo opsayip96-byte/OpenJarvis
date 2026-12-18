@@ -1,0 +1,120 @@
+package com.openjarvis.android.intelligence
+
+import android.app.DownloadManager
+import android.content.Context
+import android.database.Cursor
+import android.net.Uri
+import android.os.Environment
+import java.io.File
+import java.io.RandomAccessFile
+
+class ModelVault(context: Context) {
+    private val appContext = context.applicationContext
+    private val preferences = appContext.getSharedPreferences("jarvis_models", Context.MODE_PRIVATE)
+    val directory: File = File(appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "jarvis-models")
+
+    fun availableModels(): List<File> = directory.listFiles()
+        ?.filter { it.isFile && it.name.endsWith(".gguf", true) && isGguf(it) }
+        ?.sortedBy { it.name.lowercase() } ?: emptyList()
+
+    fun activeModel(): File? = preferences.getString("active_model", null)
+        ?.let(::File)?.takeIf { it.isFile && isGguf(it) }
+
+    fun select(file: File) {
+        require(file.isFile && isGguf(file)) { "Only valid GGUF models can be selected." }
+        preferences.edit().putString("active_model", file.absolutePath).apply()
+    }
+
+    fun importFrom(context: Context, uri: Uri): File {
+        directory.mkdirs()
+        val displayName = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: "imported-model.gguf"
+        require(displayName.endsWith(".gguf", true)) { "Choose a .gguf model file." }
+        val name = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120)
+        val target = uniqueFile(name)
+        val temporary = File(directory, ".${target.name}.partial")
+        try {
+            val input = context.contentResolver.openInputStream(uri) ?: error("Android could not open this model file.")
+            input.use { source -> temporary.outputStream().buffered().use { sink -> source.copyTo(sink, 1024 * 1024) } }
+            require(isGguf(temporary)) { "The selected file does not have a valid GGUF header." }
+            check(temporary.renameTo(target)) { "Could not finalize the imported model." }
+            return target
+        } finally { temporary.delete() }
+    }
+
+    fun downloadStarter(downloadManager: DownloadManager): Long {
+        directory.mkdirs()
+        val target = File(directory, ModelCatalog.starter.filename)
+        require(!target.exists()) { "The starter model is already downloaded." }
+        val request = DownloadManager.Request(Uri.parse(ModelCatalog.starter.downloadUrl))
+            .setTitle("JARVIS local model")
+            .setDescription("Downloading ${ModelCatalog.starter.title} (~1.12 GB)")
+            .setMimeType("application/octet-stream")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setAllowedOverRoaming(false)
+            .setDestinationInExternalFilesDir(appContext, Environment.DIRECTORY_DOWNLOADS, "jarvis-models/${target.name}")
+        return downloadManager.enqueue(request).also { id -> preferences.edit().putLong("download_id", id).apply() }
+    }
+
+    fun downloadId(): Long = preferences.getLong("download_id", -1L)
+
+    fun queryDownload(manager: DownloadManager, id: Long): DownloadProgress? {
+        if (id < 0) return null
+        val cursor = manager.query(DownloadManager.Query().setFilterById(id)) ?: return null
+        cursor.use { c ->
+            if (!c.moveToFirst()) return null
+            val status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+            val current = c.getLongOrZero(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+            val total = c.getLongOrZero(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+            val reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+            val percent = if (total > 0) ((current * 100) / total).toInt().coerceIn(0, 100) else null
+            if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                val model = File(directory, ModelCatalog.starter.filename)
+                if (!isGguf(model)) return DownloadProgress(status, percent, current, total, "Downloaded file failed GGUF validation.")
+                preferences.edit().putString("active_model", model.absolutePath).remove("download_id").apply()
+            }
+            if (status == DownloadManager.STATUS_FAILED) preferences.edit().remove("download_id").apply()
+            return DownloadProgress(status, percent, current, total, if (status == DownloadManager.STATUS_FAILED) "Download failed ($reason)." else "")
+        }
+    }
+
+    fun cancelDownload(manager: DownloadManager) {
+        val id = downloadId()
+        if (id >= 0) manager.remove(id)
+        preferences.edit().remove("download_id").apply()
+        File(directory, ".${ModelCatalog.starter.filename}.partial").delete()
+    }
+
+    fun delete(file: File): Boolean {
+        require(file.canonicalFile.parentFile == directory.canonicalFile) { "Model must be inside the JARVIS model folder." }
+        val wasActive = activeModel()?.canonicalFile == file.canonicalFile
+        val deleted = file.delete()
+        if (deleted && wasActive) preferences.edit().remove("active_model").apply()
+        return deleted
+    }
+
+    private fun uniqueFile(name: String): File {
+        var target = File(directory, name)
+        var suffix = 2
+        while (target.exists()) {
+            val stem = name.removeSuffix(".gguf")
+            target = File(directory, "$stem-$suffix.gguf")
+            suffix++
+        }
+        return target
+    }
+
+    private fun isGguf(file: File): Boolean {
+        if (!file.isFile || file.length() < 8) return false
+        return try {
+            RandomAccessFile(file, "r").use { raf ->
+                raf.readByte() == 'G'.code.toByte() && raf.readByte() == 'G'.code.toByte() &&
+                    raf.readByte() == 'U'.code.toByte() && raf.readByte() == 'F'.code.toByte()
+            }
+        } catch (_: Exception) { false }
+    }
+
+    private fun Cursor.getLongOrZero(column: String): Long = getColumnIndex(column).let { if (it >= 0) getLong(it) else 0L }
+}
+
+data class DownloadProgress(val status: Int, val percent: Int?, val downloaded: Long, val total: Long, val error: String)

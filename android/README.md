@@ -1,6 +1,8 @@
 # JARVIS for Android
 
-Native Android app for the OpenJarvis project. This app is designed for Android 8.0+ and builds as a standard APK.
+Native Android application for JARVIS. The local inference runtime currently requires Android 13+ (API 33) on ARM64.
+
+Repository-scoped Codex workflows for this app are documented in [Android Codex skills](../docs/ANDROID_CODEX_SKILLS.md).
 
 ## Current features
 
@@ -16,14 +18,17 @@ Native Android app for the OpenJarvis project. This app is designed for Android 
 - Request cancellation, installed Android TTS voice selection and speaking-rate control.
 - API key encrypted with Android Keystore AES-GCM and stored locally.
 - AI is optional. Offline local tools work without an API key.
+- First-party local intelligence orchestration and GGUF model management backed by the Arm Android llama.cpp binding.
+- Models are user-selected, downloaded/imported on demand, and kept outside the APK. A small Qwen2.5 1.5B Q4_K_M starter is listed with size and storage estimates; it is not automatically downloaded.
+- Local specialist routing, bounded tool calls, SQLite conversation context, explicit user-approved memory and agent-run history.
+- SAF project workspace can inspect bounded text files and draft a new source file for review and explicit creation approval. Existing files are not overwritten; generation is not a build or test.
 
 ## Build
 
-Requirements: JDK 17, Android SDK, Gradle 8.9.
+Requirements: JDK 17, Android SDK platform/build-tools 36, Gradle 8.13. Build on x86_64 Linux/macOS/Windows with Android SDK host tools installed.
 
 ```bash
-cd android
-gradle assembleDebug
+gradle -p android testDebugUnitTest lintDebug assembleDebug
 ```
 
 APK output:
@@ -53,8 +58,8 @@ Notes, tasks and chat history are stored in the app's private SQLite database. C
 
 ## Current limitations
 
-This is a native Android foundation, not a bundle of premium AI subscriptions. The app connects to one user-configured OpenAI-compatible endpoint at a time; it does not currently provide dedicated Gemini, Groq, OpenRouter or NVIDIA adapters, model discovery, free-tier verification, provider failover, or streaming. Provider access, model capability, pricing, limits and data handling depend on the user's account and settings. It does not silently switch models or providers.
+The app's identity is its local-first JARVIS intelligence system, not a bundle of paid chatbot integrations. A small on-device model does not match frontier subscription services. Optional remote OpenAI-compatible chat remains available only when configured and explicitly enabled; no automatic provider/model switch or paid fallback occurs.
 
-Speech input uses Android's installed recognition activity and may require network access depending on the device. Replies use installed Android TextToSpeech voices. A custom voice can be selected after it is installed in Android's speech settings; importing arbitrary audio and cloning a voice are not supported. There is no always-listening wake word, foreground listening service, PDF/OCR extraction, offline language model, multi-agent coding workflow, repository editor, or general-purpose phone automation in this version. Local commands include notes, tasks, date/time, battery and supported app launching. External AI chat requires a separately configured endpoint and key.
+Speech input uses Android's installed recognizer and may require network access; replies use installed Android TextToSpeech voices. No wake word or arbitrary voice cloning is provided. Local GGUF is text-only in this implementation. PDF/DOCX/spreadsheet parsing, OCR, audio/video, semantic embeddings, arbitrary phone automation, shell execution, running project tests and build self-repair are not implemented. Coding workspace drafts new files only and will not claim that they compile. See [STATUS.md](STATUS.md) and [../PROJECT_PROGRESS.md](../PROJECT_PROGRESS.md) for evidence and limits.
 
-The Android module has not been verified on a physical handset from this development environment. Build and device status should be confirmed through the Android APK workflow and a device installation before release.
+This source tree has not yet produced a locally verified APK in the ARM64 PRoot environment: AGP's AAPT2 host executable is x86_64. Run the included workflow or build on an x86_64 host, then install on Android 13+ ARM64 hardware before release. No physical-device testing is claimed.
